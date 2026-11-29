@@ -140,6 +140,7 @@ test("event pages do not load statistics or program before ownership is confirme
           loadEventAnalytics: fetchData,
         },
         "@/components/organizer/event-analytics": {},
+        "@/components/organizer/event-report": {},
         "@/components/organizer/event-overview": {},
         "@/components/organizer/workspace-sections": {},
         "@/lib/api/server": {},

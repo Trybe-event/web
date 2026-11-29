@@ -539,6 +539,57 @@ paths:
           description: Event analytics
           content: { application/json: { schema: { $ref: "#/components/schemas/EventAnalytics" } } }
         "404": { $ref: "#/components/responses/Error" }
+  /organizer/events/{eventId}/reports:
+    parameters: [{ $ref: "#/components/parameters/EventId" }]
+    post:
+      tags: [organizer]
+      operationId: requestEventReport
+      summary: Ask for the PDF event report; it is built in the background and emailed
+      description: >-
+        One report builds at a time per event (409 report_in_progress) and at most five a
+        day (429 report_limit). Drafts have no report (409).
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "202":
+          description: Queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/EventReport" } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    get:
+      tags: [organizer]
+      operationId: listEventReports
+      summary: The caller's unexpired reports for this event, newest first
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/EventReport" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /organizer/reports/{reportId}/pdf:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [organizer]
+      operationId: downloadEventReport
+      summary: The report PDF, only for the organizer who asked for it, for 30 days
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: The PDF, as an attachment
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
   /organizer/events/{eventId}/registrations/trend:
     parameters: [{ $ref: "#/components/parameters/EventId" }]
     get:
@@ -1968,6 +2019,16 @@ components:
         title: { type: string }
         body: { type: string }
         created_at: { type: string, format: date-time }
+    EventReport:
+      type: object
+      required: [id, status, requested_at, ready_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, ready, failed] }
+        requested_at: { type: string, format: date-time }
+        ready_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: string, format: date-time, description: "30 days after the request; the PDF is deleted then" }
+        size: { type: integer, description: PDF size in bytes once ready }
     EventAnalytics:
       type: object
       required: [registrations, checkin, sessions, networking, engagement, questions, generated_at]
