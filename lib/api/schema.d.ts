@@ -440,9 +440,51 @@ export interface paths {
         };
         /**
          * Counts for one owned event, for the analytics page and the event report
-         * @description Counts only. No names, contact details or message contents. Another organizer's event is 404.
+         * @description Counts only. No names, contact details or message contents. Another organizer's event is 404. The range applies to activity, its change and registrations by day; totals and the funnel are always as of now.
          */
         get: operations["getEventAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/events/{eventId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /** The caller's unexpired reports for this event, newest first */
+        get: operations["listEventReports"];
+        put?: never;
+        /**
+         * Ask for the PDF event report; it is built in the background and emailed
+         * @description One report builds at a time per event (409 report_in_progress) and at most five a day (429 report_limit). Drafts have no report (409).
+         */
+        post: operations["requestEventReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/reports/{reportId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /** The report PDF, only for the organizer who asked for it, for 30 days */
+        get: operations["downloadEventReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1740,10 +1782,58 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        EventReport: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "ready" | "failed";
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            ready_at: string | null;
+            /**
+             * Format: date-time
+             * @description 30 days after the request; the PDF is deleted then
+             */
+            expires_at: string;
+            /** @description PDF size in bytes once ready */
+            size?: number;
+        };
+        /** @description Things that happened in a period */
+        AnalyticsActivity: {
+            /** @description New registrations, any status */
+            registrations: number;
+            /** @description Check-ins (a person counts once per day) */
+            check_ins: number;
+            /** @description Connections made at this event */
+            connections: number;
+            /** @description Questions asked */
+            questions: number;
+        };
         EventAnalytics: {
             /** Format: date-time */
             generated_at: string;
+            /** @enum {string} */
+            range: "7d" | "30d" | "all";
+            activity: components["schemas"]["AnalyticsActivity"];
+            /** @description The same length of time just before the range; null for all time */
+            previous: components["schemas"]["AnalyticsActivity"] | null;
+            /** @description Where people are now. Each step is a subset of the one before. */
+            funnel: {
+                registered: number;
+                admitted: number;
+                /** @description Admitted people checked in at least once */
+                checked_in: number;
+                /** @description Admitted people who made at least one connection here */
+                connected: number;
+            };
             registrations: {
+                /** @description New registrations per day in the event's time zone, within the range */
+                by_day: {
+                    /** Format: date */
+                    day: string;
+                    registrations: number;
+                }[];
                 /** @description Registrations by current status: active (admitted), pending, waitlisted, rejected, left, removed. */
                 by_status: {
                     [key: string]: number;
@@ -1752,6 +1842,10 @@ export interface components {
                 total: number;
             };
             checkin: {
+                /** @description Check-ins by how they were made: scan or manual (by name) */
+                by_method: {
+                    [key: string]: number;
+                };
                 enabled: boolean;
                 /** @enum {string} */
                 mode: "daily" | "once";
@@ -2768,7 +2862,9 @@ export interface operations {
     };
     getEventAnalytics: {
         parameters: {
-            query?: never;
+            query?: {
+                range?: "7d" | "30d" | "all";
+            };
             header?: never;
             path: {
                 eventId: components["parameters"]["EventId"];
@@ -2784,6 +2880,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventAnalytics"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listEventReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EventReport"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    requestEventReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventReport"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    downloadEventReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             404: components["responses"]["Error"];

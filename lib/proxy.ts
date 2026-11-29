@@ -52,6 +52,8 @@ export function forwardHeaders(incoming: Headers, path: string): Headers {
 // Response headers passed back to the browser.
 const RETURNED = [
   "content-type",
+  // Lets a report PDF download with its file name.
+  "content-disposition",
   "retry-after",
   "x-request-id",
   "cache-control",

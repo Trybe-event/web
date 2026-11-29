@@ -22,8 +22,18 @@ vm.runInNewContext(`(function(module,exports){${javascript}\n})`, {
   String,
   Array,
 })(loaded, loaded.exports);
-const { percent, hoursFor, busiestHour, hourLabel, analyticsCsv } =
-  loaded.exports;
+const {
+  percent,
+  hoursFor,
+  busiestHour,
+  hourLabel,
+  analyticsCsv,
+  journey,
+  clockLabel,
+  timeline,
+  runningTotal,
+  summary,
+} = loaded.exports;
 
 const analytics = {
   registrations: {
@@ -104,4 +114,114 @@ test("the CSV has every section, quotes cells and stops formulas", () => {
     '"Question: Track","AI","2"',
   ])
     assert.ok(lines.includes(want), want);
+});
+
+test("the journey shares everyone who registered and names the biggest loss", () => {
+  const { rows, loss } = journey(
+    { registered: 200, admitted: 180, checked_in: 90, connected: 60 },
+    true,
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(rows.map((r) => [r.label, r.value, r.share]))),
+    [
+      ["Registered", 200, 100],
+      ["Admitted", 180, 90],
+      ["Checked in", 90, 45],
+      ["Made a connection", 60, 30],
+    ],
+  );
+  assert.deepEqual({ ...loss }, { label: "Checked in", lost: 90 });
+  // Without check-in the step is left out; with nobody, nothing is lost.
+  const off = journey(
+    { registered: 0, admitted: 0, checked_in: 0, connected: 0 },
+    false,
+  );
+  assert.equal(off.rows.length, 3);
+  assert.equal(off.rows[0].share, 0);
+  assert.equal(off.loss, null);
+});
+
+test("the running total counts earlier registrations and ends at the total", () => {
+  const week = runningTotal(
+    [
+      { day: "2026-11-25", registrations: 3 },
+      { day: "2026-11-28", registrations: 2 },
+    ],
+    15,
+    "7d",
+    "2026-11-29",
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(week.map((d) => d.total))),
+    [10, 10, 13, 13, 13, 15, 15],
+  );
+});
+
+test("the summary is one plain sentence for any event", () => {
+  const base = {
+    range: "all",
+    activity: { registrations: 0 },
+    registrations: { total: 1, by_status: { active: 1 } },
+    checkin: { enabled: false, checked_in: 0, rate: null, arrivals: [] },
+  };
+  // A party with no capacity and no check-in.
+  assert.equal(
+    summary(base, "Rooftop Party", null),
+    "Rooftop Party has 1 registration. 1 is admitted.",
+  );
+  // A conference with places, check-in and a busy hour, viewed for 7 days.
+  assert.equal(
+    summary(
+      {
+        range: "7d",
+        activity: { registrations: 40 },
+        registrations: { total: 120, by_status: { active: 100 } },
+        checkin: {
+          enabled: true,
+          checked_in: 80,
+          rate: 0.8,
+          arrivals: [
+            { day: "2026-11-28", hour: 9, checked_in: 50 },
+            { day: "2026-11-28", hour: 10, checked_in: 30 },
+          ],
+        },
+      },
+      "DevFest",
+      200,
+    ),
+    "DevFest has 120 registrations, 40 of them in the last 7 days. 100 are admitted, 50% of the 200 places. 80 checked in (80% of admitted), busiest at 9 AM on 28 Nov.",
+  );
+});
+
+test("hours read like a clock and the timeline has no gaps", () => {
+  assert.equal(clockLabel(0), "12 AM");
+  assert.equal(clockLabel(9), "9 AM");
+  assert.equal(clockLabel(12), "12 PM");
+  assert.equal(clockLabel(17), "5 PM");
+  const week = timeline(
+    [{ day: "2026-11-27", registrations: 4 }],
+    "7d",
+    "2026-11-29",
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(week.map((d) => d.day))), [
+    "2026-11-23",
+    "2026-11-24",
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-28",
+    "2026-11-29",
+  ]);
+  assert.equal(week[4].registrations, 4);
+  assert.equal(timeline([], "30d", "2026-11-29").length, 30);
+  const all = timeline(
+    [
+      { day: "2026-10-01", registrations: 1 },
+      { day: "2026-11-29", registrations: 2 },
+    ],
+    "all",
+    "2026-11-29",
+  );
+  assert.equal(all.length, 60);
+  assert.equal(all.at(-1).registrations, 2);
 });

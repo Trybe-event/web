@@ -41,3 +41,20 @@ test("only the signed unsubscribe write skips the same-origin check", () => {
     proxy.isSameOrigin("POST", "https://trybe.events", "https://trybe.events"),
   );
 });
+
+test("a report PDF keeps its download name through the proxy", () => {
+  const upstream = new Headers({
+    "content-type": "application/pdf",
+    "content-disposition":
+      'attachment; filename="trybe-report-x-2026-11-29.pdf"',
+    "set-cookie": "leak=1",
+  });
+  const out = proxy.responseHeaders(upstream);
+  assert.equal(out.get("content-type"), "application/pdf");
+  assert.equal(
+    out.get("content-disposition"),
+    'attachment; filename="trybe-report-x-2026-11-29.pdf"',
+  );
+  assert.equal(out.get("set-cookie"), null);
+  assert.ok(proxy.isAllowed("GET", "/organizer/reports/abc/pdf"));
+});

@@ -531,13 +531,69 @@ paths:
       summary: Counts for one owned event, for the analytics page and the event report
       description: >-
         Counts only. No names, contact details or message contents. Another organizer's
-        event is 404.
+        event is 404. The range applies to activity, its change and registrations by day;
+        totals and the funnel are always as of now.
       x-account: organizer
       x-milestone: V2-2
+      parameters:
+        - name: range
+          in: query
+          schema: { type: string, enum: ["7d", "30d", all], default: all }
       responses:
         "200":
           description: Event analytics
           content: { application/json: { schema: { $ref: "#/components/schemas/EventAnalytics" } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /organizer/events/{eventId}/reports:
+    parameters: [{ $ref: "#/components/parameters/EventId" }]
+    post:
+      tags: [organizer]
+      operationId: requestEventReport
+      summary: Ask for the PDF event report; it is built in the background and emailed
+      description: >-
+        One report builds at a time per event (409 report_in_progress) and at most five a
+        day (429 report_limit). Drafts have no report (409).
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "202":
+          description: Queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/EventReport" } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    get:
+      tags: [organizer]
+      operationId: listEventReports
+      summary: The caller's unexpired reports for this event, newest first
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/EventReport" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /organizer/reports/{reportId}/pdf:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [organizer]
+      operationId: downloadEventReport
+      summary: The report PDF, only for the organizer who asked for it, for 30 days
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: The PDF, as an attachment
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
         "404": { $ref: "#/components/responses/Error" }
   /organizer/events/{eventId}/registrations/trend:
     parameters: [{ $ref: "#/components/parameters/EventId" }]
@@ -1968,15 +2024,59 @@ components:
         title: { type: string }
         body: { type: string }
         created_at: { type: string, format: date-time }
+    EventReport:
+      type: object
+      required: [id, status, requested_at, ready_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, ready, failed] }
+        requested_at: { type: string, format: date-time }
+        ready_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: string, format: date-time, description: "30 days after the request; the PDF is deleted then" }
+        size: { type: integer, description: PDF size in bytes once ready }
+    AnalyticsActivity:
+      type: object
+      description: Things that happened in a period
+      required: [registrations, check_ins, connections, questions]
+      properties:
+        registrations: { type: integer, description: "New registrations, any status" }
+        check_ins: { type: integer, description: "Check-ins (a person counts once per day)" }
+        connections: { type: integer, description: Connections made at this event }
+        questions: { type: integer, description: Questions asked }
     EventAnalytics:
       type: object
-      required: [registrations, checkin, sessions, networking, engagement, questions, generated_at]
+      required: [range, activity, previous, funnel, registrations, checkin, sessions, networking, engagement, questions, generated_at]
       properties:
         generated_at: { type: string, format: date-time }
+        range: { type: string, enum: ["7d", "30d", all] }
+        activity: { $ref: "#/components/schemas/AnalyticsActivity" }
+        previous:
+          description: The same length of time just before the range; null for all time
+          oneOf:
+            - $ref: "#/components/schemas/AnalyticsActivity"
+            - type: "null"
+        funnel:
+          type: object
+          description: Where people are now. Each step is a subset of the one before.
+          required: [registered, admitted, checked_in, connected]
+          properties:
+            registered: { type: integer }
+            admitted: { type: integer }
+            checked_in: { type: integer, description: Admitted people checked in at least once }
+            connected: { type: integer, description: Admitted people who made at least one connection here }
         registrations:
           type: object
-          required: [by_status, total]
+          required: [by_status, total, by_day]
           properties:
+            by_day:
+              type: array
+              description: "New registrations per day in the event's time zone, within the range"
+              items:
+                type: object
+                required: [day, registrations]
+                properties:
+                  day: { type: string, format: date }
+                  registrations: { type: integer }
             by_status:
               type: object
               description: "Registrations by current status: active (admitted), pending, waitlisted, rejected, left, removed."
@@ -1984,8 +2084,12 @@ components:
             total: { type: integer, description: "Every registration, whatever its status" }
         checkin:
           type: object
-          required: [enabled, mode, admitted, checked_in, not_checked_in, rate, days, arrivals]
+          required: [enabled, mode, admitted, checked_in, not_checked_in, rate, days, arrivals, by_method]
           properties:
+            by_method:
+              type: object
+              description: "Check-ins by how they were made: scan or manual (by name)"
+              additionalProperties: { type: integer }
             enabled: { type: boolean }
             mode: { type: string, enum: [daily, once] }
             admitted: { type: integer, description: People currently admitted }

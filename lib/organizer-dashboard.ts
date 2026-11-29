@@ -41,13 +41,17 @@ export type EventAnalytics = components["schemas"]["EventAnalytics"];
 
 export async function loadEventAnalytics(
   eventId: string,
+  range: "7d" | "30d" | "all" | string = "all",
 ): Promise<EventAnalytics | null> {
   try {
     const client = await serverApi();
     const { data, response } = await client.GET(
       "/organizer/events/{eventId}/analytics",
       {
-        params: { path: { eventId } },
+        params: {
+          path: { eventId },
+          query: { range: range as "7d" | "30d" | "all" },
+        },
         signal: AbortSignal.timeout(10000),
       },
     );
