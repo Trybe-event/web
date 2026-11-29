@@ -6,7 +6,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api/client";
-import { bellLabel } from "@/lib/notifications/links";
+import {
+  bellLabel,
+  NOTIFICATIONS_PATH,
+  type Workspace,
+} from "@/lib/notifications/links";
 
 import { NOTIFICATIONS_EVENT } from "./use-notification-stream";
 
@@ -20,9 +24,16 @@ const mockMode = process.env.NEXT_PUBLIC_API_MOCKS === "1";
  * notifications page that page already holds the stream and broadcasts its count, so
  * the bell follows it instead of opening a second connection.
  */
-export function NotificationBell() {
+export function NotificationBell({
+  workspace,
+  className = "attendee-icon-link",
+}: {
+  workspace: Workspace;
+  className?: string;
+}) {
   const pathname = usePathname();
-  const onCenter = pathname.startsWith("/attendee/notifications");
+  const href = NOTIFICATIONS_PATH[workspace];
+  const onCenter = pathname.startsWith(href);
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -64,8 +75,8 @@ export function NotificationBell() {
   const label = bellLabel(unread);
   return (
     <Link
-      href="/attendee/notifications"
-      className="attendee-icon-link relative"
+      href={href}
+      className={`${className} relative`}
       aria-label={
         label ? `Notifications, ${unread} unread` : "Notifications, none unread"
       }

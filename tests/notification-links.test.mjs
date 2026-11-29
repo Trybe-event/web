@@ -15,11 +15,14 @@ function load(file) {
   const loaded = { exports: {} };
   vm.runInNewContext(`(function(module,exports){${javascript}\n})`, {
     String,
+    encodeURIComponent,
   })(loaded, loaded.exports);
   return loaded.exports;
 }
 
-const { notificationHref, bellLabel } = load("../lib/notifications/links.ts");
+const { notificationHref, bellLabel, aboutEmail, GMAIL_SEARCH_URL } = load(
+  "../lib/notifications/links.ts",
+);
 const { attendeeSection } = load("../lib/attendee-navigation.ts");
 const slugs = new Map([["e1", "devfest"]]);
 
@@ -42,6 +45,44 @@ test("each notification opens where it belongs", () => {
   assert.equal(at("message", { subject_id: "c1" }), "/attendee/inbox/c1");
   assert.equal(at("connection_accepted"), "/attendee/connections");
   assert.equal(at("connection_request"), "/attendee/requests");
+  assert.equal(at("registered", { event_id: "e1" }), "/events/devfest");
+});
+
+test("organizer and admin notifications open their workspace pages", () => {
+  const at = (kind, extra = {}) =>
+    notificationHref(
+      { kind, event_id: null, subject_id: null, ...extra },
+      new Map(),
+    );
+  assert.equal(
+    at("registration_milestone", { event_id: "e1" }),
+    "/organizer/events/e1/attendance",
+  );
+  assert.equal(
+    at("checkin_milestone", { event_id: "e1" }),
+    "/organizer/events/e1/attendance",
+  );
+  assert.equal(
+    at("question_asked", { event_id: "e1" }),
+    "/organizer/events/e1/engagement",
+  );
+  assert.equal(at("question_asked"), "/organizer");
+  assert.equal(
+    at("report_received", { subject_id: "r1" }),
+    "/admin/reports/r1",
+  );
+  assert.equal(at("report_received"), "/admin/reports");
+});
+
+test("only email notifications open the spam help, which searches Gmail", () => {
+  assert.equal(aboutEmail("welcome"), true);
+  assert.equal(aboutEmail("registered"), true);
+  assert.equal(aboutEmail("registration_milestone"), false);
+  assert.equal(aboutEmail("message"), false);
+  assert.equal(
+    GMAIL_SEARCH_URL,
+    "https://mail.google.com/mail/u/0/#search/from%3Atrybe%20in%3Aanywhere",
+  );
 });
 
 test("the bell shows nothing, a count, or 9+", () => {

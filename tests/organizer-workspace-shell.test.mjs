@@ -115,6 +115,14 @@ function harness(
     "@/components/auth/theme-toggle": {
       ThemeToggle: () => React.createElement("button", null, "Choose theme"),
     },
+    "@/components/notifications/notification-bell": {
+      NotificationBell: ({ workspace }) =>
+        React.createElement(
+          "a",
+          { href: `/${workspace}/notifications` },
+          "Notifications",
+        ),
+    },
     "@/lib/legal": { legalContact: { email: "trybevent@gmail.com" } },
     "@/components/organizer/signed-in-devices": {
       SignedInDevices: () => React.createElement("p", null, "Devices"),

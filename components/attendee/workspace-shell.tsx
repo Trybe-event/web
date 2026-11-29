@@ -142,7 +142,7 @@ export function AttendeeWorkspaceShell({
             <div className="attendee-inbox-shortcut">
               <InboxBadge />
             </div>
-            <NotificationBell />
+            <NotificationBell workspace="attendee" />
             <ThemeToggle />
           </div>
         </header>

@@ -1890,9 +1890,16 @@ export interface components {
         };
         /**
          * @description question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
+         *     The rest have no preference switch, and their text gives any number:
+         *     - welcome: sent to a new organizer or attendee 10 seconds after sign-up; the welcome email may be in spam.
+         *     - registered: sent to an attendee 10 seconds after joining an event (event_id); the confirmation email may be in spam.
+         *     - registration_milestone: to the organizer when an event's sign-ups reach 10, 25, 50, 100 and every 100 after.
+         *     - checkin_milestone: the same steps for one event day's check-ins.
+         *     - question_asked: to the organizer for new attendee questions (subject_id the newest), merged per event while unread.
+         *     - report_received: to administrators for new safety reports (subject_id the newest), merged while unread.
          * @enum {string}
          */
-        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered";
+        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received";
         Notification: {
             /** Format: uuid */
             id: string;
