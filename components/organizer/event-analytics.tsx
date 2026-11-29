@@ -1,6 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button, Card, Select } from "@/components/ui";
@@ -8,68 +9,86 @@ import { SESSION_KIND_LABELS, type SessionKind } from "@/lib/agenda";
 import {
   analyticsCsv,
   busiestHour,
-  hourLabel,
+  clockLabel,
   hoursFor,
+  journey,
   percent,
-  STATUS_ROWS,
+  runningTotal,
+  shortDay,
+  summary,
+  todayIn,
 } from "@/lib/event-analytics";
 import type { EventAnalytics } from "@/lib/organizer-dashboard";
 
-import { BarList, HourColumns } from "./analytics-charts";
+import {
+  Bars,
+  Line,
+  Note,
+  Section,
+  Stat,
+  StatusSplit,
+} from "./analytics-charts";
 
-function Tile({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string | number;
-  note: string;
-}) {
-  return (
-    <Card className="organizer-event-stat">
-      <span>{label}</span>
-      <strong className="tabular-nums">
-        {typeof value === "number" ? value.toLocaleString("en") : value}
-      </strong>
-      <p>{note}</p>
-    </Card>
-  );
+const RANGES = [
+  ["7d", "7 days"],
+  ["30d", "30 days"],
+  ["all", "All time"],
+] as const;
+
+const STATUSES = [
+  ["active", "Admitted", "var(--status-admitted)"],
+  ["pending", "Waiting for review", "var(--status-pending)"],
+  ["waitlisted", "Waitlisted", "var(--status-waitlisted)"],
+  ["rejected", "Rejected", "var(--status-rejected)"],
+  ["left", "Left or removed", "var(--status-left)"],
+] as const;
+
+function n(value: number) {
+  return value.toLocaleString("en");
 }
 
-function Section({
-  title,
-  intro,
-  children,
-}: {
-  title: string;
-  intro: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold">{title}</h2>
-        <p className="mt-1 text-sm text-muted">{intro}</p>
-      </div>
-      {children}
-    </Card>
-  );
-}
-
+// The organizer's analytics for one event. Every section answers one question, and a
+// section only appears when it applies to this event: check-in, a program, a capacity
+// and registration questions are all optional, so a gala, a hackathon, an online talk
+// and a conference each get a page that fits them.
 export function EventAnalyticsView({
   analytics: a,
   eventName,
   timezone,
+  capacity,
+  basePath,
+  report,
 }: {
   analytics: EventAnalytics;
   eventName: string;
   timezone: string;
+  capacity?: number | null;
+  basePath: string;
+  report?: React.ReactNode;
 }) {
   const days = a.checkin.days.map((d) => d.day);
   const [day, setDay] = useState(days.at(-1) ?? "");
-  const hours = hoursFor(a.checkin.arrivals, day);
-  const peak = busiestHour(hours);
+  const admitted = a.registrations.by_status.active ?? 0;
+  const left =
+    (a.registrations.by_status.left ?? 0) +
+    (a.registrations.by_status.removed ?? 0);
+  const growth = runningTotal(
+    a.registrations.by_day,
+    a.registrations.total,
+    a.range,
+    todayIn(timezone),
+  );
+  const path = journey(a.funnel, a.checkin.enabled);
+  const period =
+    a.range === "7d"
+      ? "the last 7 days"
+      : a.range === "30d"
+        ? "the last 30 days"
+        : "";
+  const cameOrAdmitted =
+    a.checkin.enabled && a.checkin.checked_in > 0
+      ? a.checkin.checked_in
+      : admitted;
 
   function download() {
     const blob = new Blob([analyticsCsv(a, eventName)], {
@@ -83,238 +102,361 @@ export function EventAnalyticsView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Live figures, updated{" "}
-          {new Date(a.generated_at).toLocaleString("en", {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-          . Counts only: names, contact details and messages are never shown
-          here.
-        </p>
-        <Button variant="secondary" size="sm" onClick={download}>
-          <Download size={16} aria-hidden="true" /> Download CSV
-        </Button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
+          <p className="text-sm text-muted">
+            Live figures for this event. Counts only: no names or messages.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Period"
+            className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-sm"
+          >
+            {RANGES.map(([key, label]) => (
+              <Link
+                key={key}
+                href={`${basePath}?range=${key}`}
+                scroll={false}
+                aria-current={a.range === key ? "page" : undefined}
+                className={`rounded-md px-3 py-1.5 ${a.range === key ? "bg-paper font-semibold" : "text-muted hover:text-ink"}`}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <Button variant="secondary" size="sm" onClick={download}>
+            <Download size={15} aria-hidden="true" /> Export
+          </Button>
+        </div>
       </div>
+
+      <Card
+        className="p-4 text-base leading-relaxed sm:p-5"
+        style={{ background: "var(--chart-track)" }}
+      >
+        {summary(a, eventName, capacity)}
+      </Card>
 
       <section
         aria-label="Headline figures"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        <Tile
-          label="Registrations"
-          value={a.registrations.total}
-          note="Everyone who registered, whatever their status."
+        <Stat
+          label="Registered"
+          value={n(a.registrations.total)}
+          caption={
+            period
+              ? `${n(a.activity.registrations)} in ${period}${a.previous ? `, ${n(a.previous.registrations)} in the ${a.range === "7d" ? 7 : 30} days before` : ""}`
+              : "Everyone who registered, whatever their status"
+          }
         />
-        <Tile
-          label="Admitted"
-          value={a.registrations.by_status.active ?? 0}
-          note="Registered and let in."
-        />
-        {a.checkin.enabled ? (
-          <Tile
-            label="Check-in rate"
-            value={percent(a.checkin.rate)}
-            note="Admitted people checked in at least once."
+        {capacity ? (
+          <Stat
+            label="Places filled"
+            value={`${n(admitted)} / ${n(capacity)}`}
+            meter={admitted / capacity}
+            caption={`${Math.round((admitted / capacity) * 100)}% of places taken by admitted people`}
           />
         ) : (
-          <Tile
-            label="Check-in"
-            value="Off"
-            note="Turn it on in Edit event to count arrivals."
+          <Stat
+            label="Admitted"
+            value={n(admitted)}
+            caption="Registered and let in (no capacity set)"
           />
         )}
-        <Tile
+        {a.checkin.enabled ? (
+          <Stat
+            label="Showed up"
+            value={percent(a.checkin.rate)}
+            caption={`${n(a.checkin.checked_in)} of ${n(a.checkin.admitted)} admitted checked in`}
+          />
+        ) : (
+          <Stat
+            label="Questions answered"
+            value={`${a.engagement.questions_answered} of ${a.engagement.questions_asked}`}
+            caption="Questions from attendees you answered"
+          />
+        )}
+        <Stat
           label="Connections made"
-          value={a.networking.connections}
-          note="People who connected at this event."
+          value={n(a.networking.connections)}
+          caption={
+            cameOrAdmitted
+              ? `${(a.networking.connections / cameOrAdmitted).toFixed(1)} per attendee ${a.checkin.enabled && a.checkin.checked_in > 0 ? "who came" : "admitted"}`
+              : "People who connected at this event"
+          }
         />
       </section>
 
       <Section
-        title="Registrations by status"
-        intro="A person counts once, under their current status."
+        title="How registrations built up"
+        question={`Total registered by the end of each day${capacity ? `, against your ${n(capacity)} places` : ""}${period ? ` (${period})` : ""}`}
       >
-        <BarList
-          unit="people"
-          rows={STATUS_ROWS.map(([key, label, note]) => ({
-            label,
-            value: a.registrations.by_status[key] ?? 0,
-            note,
-          })).filter((row) => row.value > 0 || row.label === "Admitted")}
-        />
+        {a.registrations.total ? (
+          <Line
+            unit="registered"
+            points={growth.map((g) => ({
+              label: shortDay(g.day),
+              value: g.total,
+            }))}
+            reference={
+              capacity
+                ? { value: capacity, label: `${n(capacity)} places` }
+                : undefined
+            }
+            highlight={{
+              index: growth.length - 1,
+              text: `${n(growth.at(-1)?.total ?? 0)} registered`,
+            }}
+          />
+        ) : (
+          <p className="text-sm text-muted">
+            Nobody has registered yet. Share your event link to get started.
+          </p>
+        )}
       </Section>
 
-      {a.checkin.enabled && (
+      <div className="grid gap-4 lg:grid-cols-2">
         <Section
-          title="Check-in"
-          intro={`Arrivals at the venue, in ${timezone}. Registration is not attendance; these are the people scanned or checked in by name.`}
+          title="Attendee journey"
+          question="Of everyone who registered, how many reached each step"
         >
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Tile
-              label="Checked in"
-              value={a.checkin.checked_in}
-              note="Admitted people checked in at least once."
-            />
-            <Tile
-              label="Not checked in"
-              value={a.checkin.not_checked_in}
-              note="Admitted people never checked in."
-            />
-            <Tile
-              label="Rate"
-              value={percent(a.checkin.rate)}
-              note="Checked in over admitted."
-            />
-          </div>
-          {a.checkin.days.length > 1 && (
-            <div>
-              <h3 className="mb-2 font-semibold">By day</h3>
-              <BarList
-                unit="checked in"
-                rows={a.checkin.days.map((d) => ({
-                  label: d.day,
-                  value: d.checked_in,
-                }))}
-              />
-            </div>
+          <Bars
+            rows={path.rows.map((r, i) => ({
+              label: r.label,
+              figure: n(r.value),
+              share: r.share,
+              hint: i ? `${r.share}%` : undefined,
+            }))}
+          />
+          {path.loss && (
+            <Note>
+              {path.loss.label === "Admitted" &&
+                `${n(path.loss.lost)} registered ${path.loss.lost === 1 ? "person is" : "people are"} not admitted yet: waiting for review, waitlisted, rejected or left.`}
+              {path.loss.label === "Checked in" &&
+                `Biggest loss: ${n(path.loss.lost)} admitted ${path.loss.lost === 1 ? "person" : "people"} never checked in.`}
+              {path.loss.label === "Made a connection" &&
+                `Biggest loss: ${n(path.loss.lost)} ${path.loss.lost === 1 ? "person has" : "people have"} not connected with anyone yet. An announcement inviting people to say hello can help.`}
+            </Note>
           )}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h3 className="font-semibold">Arrivals by hour</h3>
-              {days.length > 1 && (
-                <label className="flex items-center gap-2 text-sm">
-                  Day
-                  <Select value={day} onChange={(e) => setDay(e.target.value)}>
-                    {days.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              )}
-            </div>
-            {days.length ? (
-              <>
-                <p className="text-sm text-muted">
-                  {peak
-                    ? `Busiest hour on ${day}: ${hourLabel(peak.hour)}, with ${peak.checked_in} checked in.`
-                    : `No arrivals on ${day}.`}
-                </p>
-                <HourColumns hours={hours} />
-                <details>
-                  <summary className="cursor-pointer text-sm">
-                    View hourly data
-                  </summary>
-                  <table className="organizer-data-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Hour</th>
-                        <th scope="col">Checked in</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {hours
-                        .filter((h) => h.checked_in > 0)
-                        .map((h) => (
-                          <tr key={h.hour}>
-                            <th scope="row">{hourLabel(h.hour)}</th>
-                            <td>{h.checked_in}</td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </details>
-              </>
-            ) : (
-              <p className="text-sm text-muted">Nobody has checked in yet.</p>
-            )}
-          </div>
+        </Section>
+        <Section
+          title="Who is in"
+          question="Every registration, by where it stands now"
+        >
+          <StatusSplit
+            parts={STATUSES.map(([key, label, color]) => ({
+              label,
+              color,
+              value:
+                key === "left" ? left : (a.registrations.by_status[key] ?? 0),
+            })).filter((p) => p.value > 0 || p.label === "Admitted")}
+          />
+        </Section>
+      </div>
+
+      {a.checkin.enabled && (
+        <ArrivalsSection
+          a={a}
+          day={day}
+          days={days}
+          setDay={setDay}
+          timezone={timezone}
+        />
+      )}
+
+      {a.sessions.length > 0 && (
+        <Section
+          title="Sessions people saved"
+          question="Share of admitted attendees who added each session to My agenda"
+        >
+          <Bars
+            rows={[...a.sessions]
+              .sort((x, y) => y.bookmarks - x.bookmarks)
+              .map((s) => {
+                const share = admitted
+                  ? Math.round((s.bookmarks / admitted) * 100)
+                  : 0;
+                return {
+                  label: s.title,
+                  hint: s.kind
+                    ? (SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind)
+                    : undefined,
+                  figure: `${share}% · ${n(s.bookmarks)}`,
+                  share,
+                };
+              })}
+          />
         </Section>
       )}
 
-      <Section
-        title="Session interest"
-        intro="Admitted attendees who saved each session to My agenda."
-      >
-        <BarList
-          unit="saved it"
-          empty="No sessions in the program yet."
-          rows={a.sessions.map((s) => ({
-            label: s.kind
-              ? `${s.title} (${SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind})`
-              : s.title,
-            value: s.bookmarks,
-          }))}
-        />
-      </Section>
-
-      <Section
-        title="Networking and engagement"
-        intro="Counts only. Who connected and what they wrote stay private."
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Tile
-            label="Requests sent"
-            value={a.networking.requests_sent}
-            note="Connection requests sent at this event."
-          />
-          <Tile
-            label="Requests accepted"
-            value={a.networking.requests_accepted}
-            note="Of those, accepted."
-          />
-          <Tile
-            label="Conversations"
-            value={a.networking.conversations}
-            note="Started from connections made here."
-          />
-          <Tile
-            label="Questions"
-            value={`${a.engagement.questions_answered} of ${a.engagement.questions_asked}`}
-            note="Answered, of all questions asked."
-          />
-          <Tile
-            label="Announcements"
-            value={a.engagement.announcements}
-            note="Updates you posted."
-          />
-          <Tile
-            label="Announcement reach"
-            value={a.engagement.announcement_reach}
-            note="People who received at least one in Trybe."
-          />
-        </div>
-      </Section>
-
       {a.questions.length > 0 && (
-        <Section
-          title="Registration questions"
-          intro="How registrations answered. Written answers are counted, not shown here; read them on the Attendance page."
-        >
-          <div className="space-y-6">
-            {a.questions.map((q) => (
-              <div key={q.id} className="space-y-2">
-                <h3 className="font-semibold">{q.label}</h3>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {a.questions.map((q) => (
+            <Section
+              key={q.id}
+              title={q.label}
+              question={`${n(q.answered)} answered${q.kind === "multi" ? " (several choices allowed, so shares can add up to more than 100%)" : ""}`}
+            >
+              {q.choices.length ? (
+                <Bars
+                  rows={[...q.choices]
+                    .sort((x, y) => y.people - x.people)
+                    .map((c) => {
+                      const share = q.answered
+                        ? Math.round((c.people / q.answered) * 100)
+                        : 0;
+                      return {
+                        label: c.choice,
+                        figure: `${n(c.people)} · ${share}%`,
+                        share,
+                      };
+                    })}
+                />
+              ) : (
                 <p className="text-sm text-muted">
-                  {q.answered.toLocaleString("en")} answered
-                  {q.kind === "multi" ? " (several choices allowed)" : ""}.
+                  Written answers are counted here. Read them on the Attendance
+                  page.
                 </p>
-                {q.choices.length > 0 && (
-                  <BarList
-                    unit="people"
-                    rows={q.choices.map((c) => ({
-                      label: c.choice,
-                      value: c.people,
-                    }))}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
+              )}
+            </Section>
+          ))}
+        </div>
+      )}
+
+      <Section
+        title="Networking and Q&A"
+        question="What people did together at this event, counted, never named"
+      >
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+          {[
+            ["Connection requests sent", a.networking.requests_sent],
+            ["Requests accepted", a.networking.requests_accepted],
+            ["Conversations started", a.networking.conversations],
+            ["Questions asked", a.engagement.questions_asked],
+            ["Questions answered", a.engagement.questions_answered],
+            [
+              "People reached by announcements",
+              a.engagement.announcement_reach,
+            ],
+          ].map(([label, value]) => (
+            <div key={label as string} className="border-b border-line pb-2">
+              <dt className="text-muted">{label}</dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {n(value as number)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      {report}
+    </div>
+  );
+}
+
+function ArrivalsSection({
+  a,
+  day,
+  days,
+  setDay,
+  timezone,
+}: {
+  a: EventAnalytics;
+  day: string;
+  days: string[];
+  setDay: (d: string) => void;
+  timezone: string;
+}) {
+  const hours = hoursFor(a.checkin.arrivals, day);
+  const busy = busiestHour(hours);
+  const active = hours.filter((h) => h.checked_in > 0).map((h) => h.hour);
+  // The hours around the arrivals, at least eight, so the line reads as a day.
+  let from = active.length ? Math.max(0, Math.min(...active) - 2) : 8;
+  let to = active.length ? Math.min(23, Math.max(...active) + 2) : 18;
+  while (to - from < 7) {
+    if (from > 0) from--;
+    if (to - from < 7 && to < 23) to++;
+  }
+  const shown = hours.filter((h) => h.hour >= from && h.hour <= to);
+  const peakIndex = busy ? shown.findIndex((h) => h.hour === busy.hour) : -1;
+  return (
+    <div className={`grid gap-4 ${days.length > 1 ? "lg:grid-cols-3" : ""}`}>
+      <Section
+        className={days.length > 1 ? "lg:col-span-2" : ""}
+        title={days.length ? `Arrivals on ${shortDay(day)}` : "Arrivals"}
+        question={
+          busy
+            ? `People checked in each hour (${timezone}). The door was busiest at ${clockLabel(busy.hour)}.`
+            : `People checked in each hour (${timezone}).`
+        }
+      >
+        <div>
+          {days.length ? (
+            <Line
+              unit="checked in"
+              height={170}
+              points={shown.map((h) => ({
+                label: clockLabel(h.hour),
+                value: h.checked_in,
+              }))}
+              highlight={
+                busy && peakIndex >= 0
+                  ? {
+                      index: peakIndex,
+                      text: `${n(busy.checked_in)} at ${clockLabel(busy.hour)}`,
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <p className="text-sm text-muted">
+              Nobody has checked in yet. Arrivals appear here as you scan
+              passes.
+            </p>
+          )}
+        </div>
+        {days.length > 1 && (
+          <label className="inline-flex items-center gap-2 text-sm">
+            Day
+            <Select value={day} onChange={(e) => setDay(e.target.value)}>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {shortDay(d)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        <p className="text-xs text-muted">
+          {n(a.checkin.by_method.scan ?? 0)} scanned ·{" "}
+          {n(a.checkin.by_method.manual ?? 0)} checked in by name
+        </p>
+      </Section>
+      {days.length > 1 && (
+        <Section
+          title="Checked in each day"
+          question={
+            a.checkin.mode === "daily"
+              ? "People are checked in on every day they come"
+              : "Each person is checked in once, on their first day"
+          }
+        >
+          <Bars
+            rows={a.checkin.days.map((d) => {
+              const share = a.checkin.admitted
+                ? Math.round((d.checked_in / a.checkin.admitted) * 100)
+                : 0;
+              return {
+                label: shortDay(d.day),
+                figure: `${n(d.checked_in)} · ${share}%`,
+                share,
+              };
+            })}
+          />
         </Section>
       )}
     </div>

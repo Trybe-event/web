@@ -11,8 +11,16 @@
   --lime: #c3ef66;
   --lime-ink: #20261d;
   --accent-ink: #4f6e1c; /* lime family, readable as text on paper */
-  /* Chart bars: validated for chart marks (lightness band, 3:1 on the surface). */
-  --chart-bar: #4f6e1c;
+  /* Chart colours, checked for charts: the green passes the lightness band and 3:1 on
+     the surface; the five status colours (Who is in) are told apart in colour-blind
+     vision, with a gap between segments and numbered labels as the second cue. */
+  --chart-bar: #639922;
+  --chart-track: #eef1e8;
+  --status-admitted: #2a78d6;
+  --status-pending: #eda100;
+  --status-waitlisted: #6250d6;
+  --status-rejected: #e34948;
+  --status-left: #1baf7a;
   --danger: #b42318;
   --danger-surface: #fef3f2;
   --success: #1f6b3a;
@@ -31,6 +39,12 @@
     --lime-ink: #161c17;
     --accent-ink: #c3ef66;
     --chart-bar: #7aa52c;
+    --chart-track: #273027;
+    --status-admitted: #3987e5;
+    --status-pending: #c98500;
+    --status-waitlisted: #9085e9;
+    --status-rejected: #e66767;
+    --status-left: #199e70;
     --danger: #f97066;
     --danger-surface: #3b1714;
     --success: #75d39a;
@@ -49,6 +63,12 @@
   --lime-ink: #161c17;
   --accent-ink: #c3ef66;
   --chart-bar: #7aa52c;
+  --chart-track: #273027;
+  --status-admitted: #3987e5;
+  --status-pending: #c98500;
+  --status-waitlisted: #9085e9;
+  --status-rejected: #e66767;
+  --status-left: #199e70;
   --danger: #f97066;
   --danger-surface: #3b1714;
   --success: #75d39a;
