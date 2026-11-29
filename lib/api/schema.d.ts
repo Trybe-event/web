@@ -451,6 +451,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizer/events/{eventId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /** The caller's unexpired reports for this event, newest first */
+        get: operations["listEventReports"];
+        put?: never;
+        /**
+         * Ask for the PDF event report; it is built in the background and emailed
+         * @description One report builds at a time per event (409 report_in_progress) and at most five a day (429 report_limit). Drafts have no report (409).
+         */
+        post: operations["requestEventReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/reports/{reportId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        /** The report PDF, only for the organizer who asked for it, for 30 days */
+        get: operations["downloadEventReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizer/events/{eventId}/registrations/trend": {
         parameters: {
             query?: never;
@@ -1740,6 +1782,23 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        EventReport: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "ready" | "failed";
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            ready_at: string | null;
+            /**
+             * Format: date-time
+             * @description 30 days after the request; the PDF is deleted then
+             */
+            expires_at: string;
+            /** @description PDF size in bytes once ready */
+            size?: number;
+        };
         EventAnalytics: {
             /** Format: date-time */
             generated_at: string;
@@ -2777,6 +2836,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventAnalytics"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listEventReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EventReport"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    requestEventReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventReport"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    downloadEventReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, as an attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             404: components["responses"]["Error"];

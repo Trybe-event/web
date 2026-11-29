@@ -8,6 +8,7 @@ import {
   loadRegistrationTrend,
 } from "@/lib/organizer-dashboard";
 import { EventAnalyticsView } from "@/components/organizer/event-analytics";
+import { EventReport } from "@/components/organizer/event-report";
 export const metadata: Metadata = { title: "Event analytics" };
 export default async function EventAnalyticsPage({
   params,
@@ -32,6 +33,7 @@ export default async function EventAnalyticsPage({
           </p>
         </div>
       </header>
+      {owned.event.status !== "draft" && <EventReport eventId={id} />}
       {analytics ? (
         <EventAnalyticsView
           analytics={analytics}
