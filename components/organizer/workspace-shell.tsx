@@ -27,6 +27,7 @@ import { Button, Dialog, Logo } from "@/components/ui";
 import { BrandMark } from "@/components/brand-mark";
 import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export function OrganizerWorkspaceShell({
   businessName,
@@ -83,7 +84,9 @@ export function OrganizerWorkspaceShell({
               ? "Payments"
               : pathname === "/organizer/settings"
                 ? "Settings"
-                : "My events";
+                : pathname === "/organizer/notifications"
+                  ? "Notifications"
+                  : "My events";
   const workspaceName = event
     ? event.name?.trim() || "Untitled event"
     : businessName;
@@ -272,6 +275,7 @@ export function OrganizerWorkspaceShell({
             <span className="organizer-page-title">{pageTitle}</span>
           </div>
           <div className="organizer-topbar-actions">
+            <NotificationBell workspace="organizer" className="theme-button" />
             <ThemeToggle />
             <span className="organizer-live">
               <span aria-hidden="true" />
@@ -284,7 +288,7 @@ export function OrganizerWorkspaceShell({
               aria-haspopup="dialog"
             >
               <Sparkles size={15} aria-hidden="true" />
-              Ask Trybe
+              <span className="organizer-ask-label">Ask Trybe</span>
             </button>
           </div>
         </header>

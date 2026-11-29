@@ -1591,6 +1591,7 @@ em {
 }
 .organizer-topbar-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
@@ -1600,6 +1601,7 @@ em {
   color: var(--muted);
 }
 .organizer-ask {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2087,9 +2089,28 @@ em {
 .organizer-topbar-divider {
   color: var(--line);
 }
+/* On narrow phones the assistant button keeps only its icon, so the page title fits
+   beside the bell and theme buttons; the label stays for screen readers. */
+@media (max-width: 480px) {
+  .organizer-ask {
+    padding: 8px 11px;
+  }
+  .organizer-ask-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .organizer-page-title {
+  min-width: 0;
+  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .organizer-content {
   padding: 0 clamp(20px, 3vw, 48px) 48px;
@@ -2214,6 +2235,9 @@ em {
   }
   .organizer-content .workspace-welcome {
     margin-top: 28px;
+  }
+  .organizer-topbar-actions {
+    gap: 8px;
   }
   .organizer-topbar-actions .organizer-live,
   .organizer-topbar-divider,

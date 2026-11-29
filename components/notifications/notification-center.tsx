@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, X } from "lucide-react";
+import { Bell, Check, MailWarning, X } from "lucide-react";
 
 import {
   Alert,
@@ -9,6 +9,8 @@ import {
   Badge,
   Button,
   ButtonLink,
+  buttonClass,
+  Dialog,
   EmptyState,
   Skeleton,
   useToast,
@@ -17,7 +19,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { api, errorMessage } from "@/lib/api/client";
-import { notificationHref } from "@/lib/notifications/links";
+import {
+  aboutEmail,
+  GMAIL_SEARCH_URL,
+  notificationHref,
+  type Workspace,
+} from "@/lib/notifications/links";
 import type { Schemas } from "@/lib/api/client";
 
 import {
@@ -31,6 +38,19 @@ const KIND_LABELS: Record<Schemas["Notification"]["kind"], string> = {
   message: "Message",
   organizer_update: "Event update",
   question_answered: "Your question",
+  welcome: "Welcome email",
+  registered: "Registration email",
+  registration_milestone: "Registrations",
+  checkin_milestone: "Check-ins",
+  question_asked: "Questions",
+  report_received: "Reports",
+};
+
+const EMPTY: Record<Workspace, string> = {
+  attendee: "Connection requests, replies and event updates show up here.",
+  organizer:
+    "Registration and check-in milestones and new attendee questions show up here.",
+  admin: "New reports to review show up here.",
 };
 
 // The order to act: newest first, like the API list.
@@ -48,7 +68,11 @@ function broadcastUnread(unread: number) {
     );
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({
+  workspace = "attendee",
+}: {
+  workspace?: Workspace;
+}) {
   const { items, unread, connected, failure, loading, markRead, markAllRead } =
     useNotificationStream();
   const [actingId, setActingId] = useState<string | null>(null);
@@ -62,7 +86,12 @@ export function NotificationCenter() {
   const [slugByEventId, setSlugByEventId] = useState<Map<string, string>>(
     () => new Map(),
   );
+  // The notification about an email whose "find it in spam" help is open.
+  const [emailHelp, setEmailHelp] = useState<Schemas["Notification"] | null>(
+    null,
+  );
   useEffect(() => {
+    if (workspace !== "attendee") return;
     api
       .GET("/me/events")
       .then(({ data }) => {
@@ -76,14 +105,16 @@ export function NotificationCenter() {
           );
       })
       .catch(() => {});
-  }, []);
+  }, [workspace]);
 
   useEffect(() => broadcastUnread(unread), [unread]);
 
   // Opening a notification marks it read, then goes where it points.
+  // Email notifications open the spam help instead.
   function open(n: Schemas["Notification"], href: string) {
     if (!n.read) void markRead([n.id]);
-    router.push(href);
+    if (aboutEmail(n.kind)) setEmailHelp(n);
+    else router.push(href);
   }
 
   async function act(
@@ -136,13 +167,15 @@ export function NotificationCenter() {
           {unread > 0 && <UnreadBadge unread={unread} />}
         </h1>
         <div className="flex gap-2">
-          <ButtonLink
-            href="/attendee/notifications/preferences"
-            variant="secondary"
-            size="sm"
-          >
-            Preferences
-          </ButtonLink>
+          {workspace === "attendee" && (
+            <ButtonLink
+              href="/attendee/notifications/preferences"
+              variant="secondary"
+              size="sm"
+            >
+              Preferences
+            </ButtonLink>
+          )}
           {unread > 0 && (
             <Button
               size="sm"
@@ -178,7 +211,7 @@ export function NotificationCenter() {
         )}
         {!loading && items.length === 0 && (
           <EmptyState title="No notifications yet">
-            Connection requests, replies and event updates show up here.
+            {EMPTY[workspace]}
           </EmptyState>
         )}
         {items.map((n) => (
@@ -197,7 +230,11 @@ export function NotificationCenter() {
                 aria-hidden="true"
                 className="mt-0.5 rounded-full bg-lime p-2 text-lime-ink"
               >
-                <Bell size={16} />
+                {aboutEmail(n.kind) ? (
+                  <MailWarning size={16} />
+                ) : (
+                  <Bell size={16} />
+                )}
               </span>
             )}
             <div className="min-w-0 flex-1">
@@ -246,22 +283,107 @@ export function NotificationCenter() {
                     </Button>
                   </div>
                 )}
-              {n.kind !== "connection_request" && !n.read && (
-                <div className="mt-3">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void markRead([n.id])}
-                  >
-                    Mark read
+              {aboutEmail(n.kind) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => open(n, "")}>
+                    <MailWarning size={14} aria-hidden="true" /> Mark as not
+                    spam
                   </Button>
                 </div>
               )}
+              {n.kind !== "connection_request" &&
+                !aboutEmail(n.kind) &&
+                !n.read && (
+                  <div className="mt-3">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void markRead([n.id])}
+                    >
+                      Mark read
+                    </Button>
+                  </div>
+                )}
             </div>
           </article>
         ))}
       </div>
+      <SpamHelp
+        notification={emailHelp}
+        eventHref={
+          emailHelp?.kind === "registered"
+            ? notificationHref(emailHelp, slugByEventId)
+            : undefined
+        }
+        onClose={() => setEmailHelp(null)}
+      />
     </div>
+  );
+}
+
+// SpamHelp explains why a Trybe email may be in spam and opens Gmail on a search for
+// it, so the reader can open it and choose "Not spam". Other mail apps get the steps.
+function SpamHelp({
+  notification,
+  eventHref,
+  onClose,
+}: {
+  notification: Schemas["Notification"] | null;
+  eventHref?: string;
+  onClose: () => void;
+}) {
+  const registered = notification?.kind === "registered";
+  return (
+    <Dialog
+      open={notification !== null}
+      onClose={onClose}
+      title={
+        registered
+          ? "Your registration email may be in spam"
+          : "Your welcome email may be in spam"
+      }
+      description={
+        registered
+          ? "We emailed your registration details. Emails from a new sender sometimes land in spam, so you could miss your entry pass and updates from the organizer."
+          : "We emailed you a welcome to Trybe. Emails from a new sender sometimes land in spam, so you could miss event updates and important messages from Trybe."
+      }
+      actions={
+        <>
+          {registered && eventHref && eventHref !== "/attendee" && (
+            <ButtonLink href={eventHref} variant="secondary" onClick={onClose}>
+              View event
+            </ButtonLink>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            Done
+          </Button>
+          <a
+            href={GMAIL_SEARCH_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClass("primary")}
+          >
+            <MailWarning size={16} aria-hidden="true" /> Open Gmail
+          </a>
+        </>
+      }
+    >
+      <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+        <li>
+          Choose <strong>Open Gmail</strong>. It searches your mail for emails
+          from Trybe.
+        </li>
+        <li>Open the email from Trybe.</li>
+        <li>
+          If Gmail shows it as spam, choose <strong>Report not spam</strong>.
+          Future emails from Trybe then arrive in your inbox.
+        </li>
+      </ol>
+      <p className="mt-3 text-sm text-muted">
+        Using Outlook, Yahoo or another app? Open your Spam or Junk folder, find
+        the email from Trybe and mark it as not spam or not junk.
+      </p>
+    </Dialog>
   );
 }
 

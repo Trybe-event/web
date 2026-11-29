@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Alert, ButtonLink, Logo } from "@/components/ui";
 import { requireAdministrator } from "@/lib/admin";
 
@@ -19,6 +20,9 @@ export default async function AdministratorLayout({
         </Link>
         <div>
           <span className="workspace-badge">Moderation workspace</span>
+          {allowed && (
+            <NotificationBell workspace="admin" className="theme-button" />
+          )}
           <ThemeToggle />
           <SignOut />
         </div>
