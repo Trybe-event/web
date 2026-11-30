@@ -36,9 +36,7 @@ function EventRow({ event }: { event: OrganizerEvent }) {
           <EventStatusBadges event={event} />
         </div>
         <h3 className="break-words text-sm font-semibold">
-          <Link href={destination} className="hover:underline">
-            {event.name || "Untitled event"}
-          </Link>
+          <Link href={destination}>{event.name || "Untitled event"}</Link>
         </h3>
         <p className="mt-2 flex items-center gap-2 text-xs text-muted">
           <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />

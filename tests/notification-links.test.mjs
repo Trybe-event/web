@@ -81,7 +81,7 @@ test("only email notifications open the spam help, which searches Gmail", () => 
   assert.equal(aboutEmail("message"), false);
   assert.equal(
     GMAIL_SEARCH_URL,
-    "https://mail.google.com/mail/u/0/#search/from%3Atrybe%20in%3Aanywhere",
+    "https://mail.google.com/mail/u/0/#search/Trybevent%40gmail.com",
   );
 });
 

@@ -67,10 +67,7 @@ export function PolicyPage({
               <ol className="grid gap-x-8 gap-y-2 text-sm leading-6 text-muted sm:grid-cols-2">
                 {sections.map((section, index) => (
                   <li key={section.id}>
-                    <a
-                      href={`#${section.id}`}
-                      className="hover:text-ink hover:underline"
-                    >
+                    <a href={`#${section.id}`} className="hover:text-ink">
                       {index + 1}. {section.title}
                     </a>
                   </li>

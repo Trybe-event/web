@@ -465,10 +465,6 @@ body {
   display: block;
   height: 100%;
 }
-.attendee-event-card-link:hover h2 {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .attendee-event-cover {
   position: relative;
   height: 180px;
@@ -665,9 +661,6 @@ body {
 .attendee-profile-menu > a:last-child {
   border-bottom: 0;
   padding-bottom: 4px;
-}
-.attendee-profile-menu > a:hover strong {
-  text-decoration: underline;
 }
 .attendee-profile-menu > a > svg {
   color: var(--muted);
@@ -1129,7 +1122,6 @@ em {
 }
 .auth-footer a:hover {
   color: var(--ink);
-  text-decoration: underline;
 }
 .auth-main .primary-button {
   border-radius: 999px;
@@ -1970,9 +1962,6 @@ em {
 }
 .organizer-event-checklist > a > span:last-child {
   font-size: 11px;
-}
-.organizer-event-checklist > a:hover strong {
-  text-decoration: underline;
 }
 .organizer-event-two-column {
   display: grid;

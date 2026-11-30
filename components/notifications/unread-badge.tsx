@@ -43,7 +43,7 @@ export function NotificationsBadge() {
     return (
       <Link
         href="/attendee/notifications"
-        className="text-sm font-semibold text-ink underline-offset-4 hover:underline"
+        className="text-sm font-semibold text-ink"
       >
         Notifications
       </Link>
@@ -52,7 +52,7 @@ export function NotificationsBadge() {
   return (
     <Link
       href="/attendee/notifications"
-      className="text-sm font-semibold text-ink underline-offset-4 hover:underline"
+      className="text-sm font-semibold text-ink"
     >
       Notifications
       <span
