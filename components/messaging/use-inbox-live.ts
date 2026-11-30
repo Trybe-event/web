@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { refreshesInbox } from "@/lib/messaging/inbox";
+import { streamWhileVisible } from "@/lib/visible-stream";
 
 // Fired on the window after a refresh, so the nav badge (a separate component)
 // can update without opening its own stream.
@@ -30,31 +31,35 @@ export function useInboxLive(): number {
       return () => clearInterval(poll);
     }
 
-    let missed = false;
-    const source = new EventSource("/api/notifications/stream");
-    source.onopen = () => {
-      if (missed) {
-        missed = false;
-        setRevision((value) => value + 1);
-      }
-    };
-    source.onmessage = (event) => {
-      try {
-        const notification = JSON.parse(event.data) as {
-          kind: Parameters<typeof refreshesInbox>[0]["kind"];
-          read: boolean;
+    return streamWhileVisible(
+      "/api/notifications/stream",
+      (source, resumed) => {
+        // A stream reopened after the tab was hidden missed what came in between.
+        let missed = resumed;
+        source.onopen = () => {
+          if (missed) {
+            missed = false;
+            setRevision((value) => value + 1);
+          }
         };
-        if (refreshesInbox(notification)) setRevision((value) => value + 1);
-      } catch {
-        // A frame we can't read is not evidence of a new message; the next
-        // refresh or reconnect corrects the counts.
-      }
-    };
-    source.onerror = () => {
-      // EventSource reconnects with Last-Event-ID on its own.
-      if (source.readyState !== EventSource.OPEN) missed = true;
-    };
-    return () => source.close();
+        source.onmessage = (event) => {
+          try {
+            const notification = JSON.parse(event.data) as {
+              kind: Parameters<typeof refreshesInbox>[0]["kind"];
+              read: boolean;
+            };
+            if (refreshesInbox(notification)) setRevision((value) => value + 1);
+          } catch {
+            // A frame we can't read is not evidence of a new message; the next
+            // refresh or reconnect corrects the counts.
+          }
+        };
+        source.onerror = () => {
+          // EventSource reconnects with Last-Event-ID on its own.
+          if (source.readyState !== EventSource.OPEN) missed = true;
+        };
+      },
+    );
   }, []);
 
   return revision;

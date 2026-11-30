@@ -11,6 +11,7 @@ import {
   NOTIFICATIONS_PATH,
   type Workspace,
 } from "@/lib/notifications/links";
+import { streamWhileVisible } from "@/lib/visible-stream";
 
 import { NOTIFICATIONS_EVENT } from "./use-notification-stream";
 
@@ -55,19 +56,20 @@ export function NotificationBell({
     window.addEventListener(NOTIFICATIONS_EVENT, fromCenter);
     void refresh();
 
-    let source: EventSource | undefined;
+    let stop: (() => void) | undefined;
     let poll: ReturnType<typeof setInterval> | undefined;
     if (mockMode) poll = setInterval(() => void refresh(), 20_000);
-    else if (!onCenter) {
-      source = new EventSource("/api/notifications/stream");
-      source.onmessage = () => void refresh();
-      // After a dropped connection, events in between are not replayed here.
-      source.onopen = () => void refresh();
-    }
+    else if (!onCenter)
+      stop = streamWhileVisible("/api/notifications/stream", (source) => {
+        source.onmessage = () => void refresh();
+        // Every (re)open refetches the count, so nothing missed while the stream
+        // was closed or dropped is lost.
+        source.onopen = () => void refresh();
+      });
     return () => {
       active = false;
       window.removeEventListener(NOTIFICATIONS_EVENT, fromCenter);
-      source?.close();
+      stop?.();
       if (poll) clearInterval(poll);
     };
   }, [onCenter]);

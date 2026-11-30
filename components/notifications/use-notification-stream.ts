@@ -10,6 +10,7 @@ import {
   replaceUnread,
   type Notification,
 } from "@/lib/notifications/stream-merge";
+import { streamWhileVisible } from "@/lib/visible-stream";
 
 type Held = { items: Notification[]; unread: number };
 const emptyHeld: Held = { items: [], unread: 0 };
@@ -91,36 +92,41 @@ export function useNotificationStream() {
         }
       });
 
-    let missed = false;
-    const source = new EventSource("/api/notifications/stream");
-    source.onmessage = (event) => {
-      try {
-        apply(JSON.parse(event.data) as Notification);
-        setFailure(null);
-      } catch {
-        setFailure("A notification could not be read.");
-      }
-    };
-    source.onopen = () => {
-      setConnected(true);
-      // The browser reconnected on its own (Last-Event-ID resume). Recover
-      // anything the tab missed while it couldn't hold a connection.
-      if (missed) {
-        missed = false;
-        void load();
-      }
-    };
-    source.onerror = () => {
-      // Don't close or retry manually: EventSource reconnects with
-      // Last-Event-ID by itself. Track the gap and surface the state.
-      if (source.readyState !== EventSource.OPEN) {
-        setConnected(false);
-        missed = true;
-      }
-    };
+    const stop = streamWhileVisible(
+      "/api/notifications/stream",
+      (source, resumed) => {
+        // A stream reopened after the tab was hidden missed what came in between.
+        let missed = resumed;
+        source.onmessage = (event) => {
+          try {
+            apply(JSON.parse(event.data) as Notification);
+            setFailure(null);
+          } catch {
+            setFailure("A notification could not be read.");
+          }
+        };
+        source.onopen = () => {
+          setConnected(true);
+          // The browser reconnected on its own (Last-Event-ID resume), or the tab
+          // came back. Recover anything missed while there was no connection.
+          if (missed) {
+            missed = false;
+            void load();
+          }
+        };
+        source.onerror = () => {
+          // Don't close or retry manually: EventSource reconnects with
+          // Last-Event-ID by itself. Track the gap and surface the state.
+          if (source.readyState !== EventSource.OPEN) {
+            setConnected(false);
+            missed = true;
+          }
+        };
+      },
+    );
     return () => {
       disposed = true;
-      source.close();
+      stop();
     };
   }, [apply, load]);
 
