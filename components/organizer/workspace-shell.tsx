@@ -78,15 +78,17 @@ export function OrganizerWorkspaceShell({
         ? "Create event"
         : managingEvent
           ? "Manage event"
-          : pathname === "/organizer/audience"
-            ? "Audience"
-            : pathname === "/organizer/payments"
-              ? "Payments"
-              : pathname === "/organizer/settings"
-                ? "Settings"
-                : pathname === "/organizer/notifications"
-                  ? "Notifications"
-                  : "My events";
+          : pathname === "/organizer/analytics"
+            ? "Analytics"
+            : pathname === "/organizer/audience"
+              ? "Audience"
+              : pathname === "/organizer/payments"
+                ? "Payments"
+                : pathname === "/organizer/settings"
+                  ? "Settings"
+                  : pathname === "/organizer/notifications"
+                    ? "Notifications"
+                    : "My events";
   const workspaceName = event
     ? event.name?.trim() || "Untitled event"
     : businessName;
@@ -205,6 +207,19 @@ export function OrganizerWorkspaceShell({
               >
                 <CalendarDays size={18} aria-hidden="true" />
                 <span className="organizer-sidebar-label">My events</span>
+              </Link>
+              <Link
+                href="/organizer/analytics"
+                className="organizer-nav-item"
+                aria-label="Analytics"
+                aria-current={
+                  pathname === "/organizer/analytics" ? "page" : undefined
+                }
+                title="Analytics"
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <BarChart3 size={18} aria-hidden="true" />
+                <span className="organizer-sidebar-label">Analytics</span>
               </Link>
               <Link
                 href="/organizer/audience"

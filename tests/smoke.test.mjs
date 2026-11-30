@@ -34,6 +34,7 @@ test("all event workspace pages require attendee authentication", async () => {
 test("organizer event editing and sharing require organizer sign-in", async () => {
   for (const path of [
     "/organizer/audience",
+    "/organizer/analytics",
     "/organizer/payments",
     "/organizer/settings",
     "/organizer/experiences/new",
