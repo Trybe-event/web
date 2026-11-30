@@ -60,3 +60,17 @@ export async function loadEventAnalytics(
     return null;
   }
 }
+
+export type OrganizerAnalytics = components["schemas"]["OrganizerAnalytics"];
+
+export async function loadOrganizerAnalytics(): Promise<OrganizerAnalytics | null> {
+  try {
+    const client = await serverApi();
+    const { data, response } = await client.GET("/organizer/analytics", {
+      signal: AbortSignal.timeout(10000),
+    });
+    return response.ok && data ? data : null;
+  } catch {
+    return null;
+  }
+}

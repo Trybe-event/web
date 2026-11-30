@@ -523,6 +523,21 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/OrganizerEventSummary" } }
+  /organizer/analytics:
+    get:
+      tags: [organizer]
+      operationId: getOrganizerAnalytics
+      summary: Counts for each of the organizer's published and ended events, and returning attendees
+      description: >-
+        Counts only. No names, contact details or message contents. Drafts are left out.
+        The page adds the events up and groups them by category, so every total it shows
+        is the sum of these rows.
+      x-account: organizer
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: Analytics across events
+          content: { application/json: { schema: { $ref: "#/components/schemas/OrganizerAnalytics" } } }
   /organizer/events/{eventId}/analytics:
     parameters: [{ $ref: "#/components/parameters/EventId" }]
     get:
@@ -2043,6 +2058,38 @@ components:
         check_ins: { type: integer, description: "Check-ins (a person counts once per day)" }
         connections: { type: integer, description: Connections made at this event }
         questions: { type: integer, description: Questions asked }
+    OrganizerAnalytics:
+      type: object
+      required: [events, attendees, generated_at]
+      properties:
+        generated_at: { type: string, format: date-time }
+        events:
+          type: array
+          description: Published and ended events, earliest start first
+          items:
+            type: object
+            required: [id, name, slug, status, category, starts_at, checkin_enabled, registered, admitted, checked_in, connections]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              slug: { type: [string, "null"] }
+              status: { type: string, enum: [published, ended] }
+              category: { type: [string, "null"] }
+              starts_at: { type: [string, "null"], format: date-time }
+              checkin_enabled: { type: boolean }
+              registered: { type: integer, description: Registrations in any status }
+              admitted: { type: integer, description: Registrations currently admitted }
+              checked_in: { type: integer, description: Admitted people checked in at least once }
+              connections: { type: integer, description: Connections made at the event }
+        attendees:
+          type: object
+          description: Unique people admitted to these events, by how many of them each one was admitted to
+          required: [unique, one_event, two_events, three_plus_events]
+          properties:
+            unique: { type: integer }
+            one_event: { type: integer }
+            two_events: { type: integer }
+            three_plus_events: { type: integer, description: Three or more events }
     EventAnalytics:
       type: object
       required: [range, activity, previous, funnel, registrations, checkin, sessions, networking, engagement, questions, generated_at]

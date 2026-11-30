@@ -429,6 +429,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizer/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts for each of the organizer's published and ended events, and returning attendees
+         * @description Counts only. No names, contact details or message contents. Drafts are left out. The page adds the events up and groups them by category, so every total it shows is the sum of these rows.
+         */
+        get: operations["getOrganizerAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizer/events/{eventId}/analytics": {
         parameters: {
             query?: never;
@@ -1810,6 +1830,39 @@ export interface components {
             /** @description Questions asked */
             questions: number;
         };
+        OrganizerAnalytics: {
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Published and ended events, earliest start first */
+            events: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string | null;
+                /** @enum {string} */
+                status: "published" | "ended";
+                category: string | null;
+                /** Format: date-time */
+                starts_at: string | null;
+                checkin_enabled: boolean;
+                /** @description Registrations in any status */
+                registered: number;
+                /** @description Registrations currently admitted */
+                admitted: number;
+                /** @description Admitted people checked in at least once */
+                checked_in: number;
+                /** @description Connections made at the event */
+                connections: number;
+            }[];
+            /** @description Unique people admitted to these events, by how many of them each one was admitted to */
+            attendees: {
+                unique: number;
+                one_event: number;
+                two_events: number;
+                /** @description Three or more events */
+                three_plus_events: number;
+            };
+        };
         EventAnalytics: {
             /** Format: date-time */
             generated_at: string;
@@ -2856,6 +2909,26 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["OrganizerEventSummary"][];
                     };
+                };
+            };
+        };
+    };
+    getOrganizerAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Analytics across events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerAnalytics"];
                 };
             };
         };
