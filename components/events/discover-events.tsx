@@ -241,7 +241,6 @@ export async function DiscoverEvents({
                           ? routes.eventWorkspace(event.slug)
                           : routes.eventLanding(event.slug)
                       }
-                      className="hover:underline"
                     >
                       {event.name}
                     </Link>

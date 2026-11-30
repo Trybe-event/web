@@ -60,10 +60,10 @@ export function aboutEmail(kind: Notification["kind"]): boolean {
   return kind === "welcome" || kind === "registered";
 }
 
-// Gmail opened on a search for Trybe's emails in every folder, spam included, so the
-// reader can open ours and choose "Not spam". Gmail's from: matches the sender's name
-// and address.
-export const GMAIL_SEARCH_URL = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent("from:trybe in:anywhere")}`;
+// Gmail opened on a search for Trybe's sender address, which Gmail searches in every
+// folder, so the reader can open our email and choose "Report not spam".
+export const TRYBE_SENDER = "Trybevent@gmail.com";
+export const GMAIL_SEARCH_URL = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(TRYBE_SENDER)}`;
 
 // The number shown on the bell: nothing for none, "9+" past nine.
 export function bellLabel(unread: number): string | null {

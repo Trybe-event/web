@@ -22,6 +22,7 @@ import { api, errorMessage } from "@/lib/api/client";
 import {
   aboutEmail,
   GMAIL_SEARCH_URL,
+  TRYBE_SENDER,
   notificationHref,
   type Workspace,
 } from "@/lib/notifications/links";
@@ -256,7 +257,7 @@ export function NotificationCenter({
                   event.preventDefault();
                   open(n, notificationHref(n, slugByEventId));
                 }}
-                className="mt-1 block text-sm font-semibold underline-offset-4 hover:underline"
+                className="mt-1 block text-sm font-semibold"
               >
                 {n.text}
               </Link>
@@ -370,8 +371,8 @@ function SpamHelp({
     >
       <ol className="list-decimal space-y-1.5 pl-5 text-sm">
         <li>
-          Choose <strong>Open Gmail</strong>. It searches your mail for emails
-          from Trybe.
+          Choose <strong>Open Gmail</strong>. It searches your mail for{" "}
+          <strong>{TRYBE_SENDER}</strong>, the address Trybe sends from.
         </li>
         <li>Open the email from Trybe.</li>
         <li>
@@ -381,7 +382,7 @@ function SpamHelp({
       </ol>
       <p className="mt-3 text-sm text-muted">
         Using Outlook, Yahoo or another app? Open your Spam or Junk folder, find
-        the email from Trybe and mark it as not spam or not junk.
+        the email from {TRYBE_SENDER} and mark it as not spam or not junk.
       </p>
     </Dialog>
   );
