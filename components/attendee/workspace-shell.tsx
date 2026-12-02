@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   CalendarDays,
   Compass,
   PanelLeftClose,
@@ -26,6 +27,7 @@ const icons = {
   discover: Compass,
   events: CalendarDays,
   network: UsersRound,
+  activity: BarChart3,
   profile: UserRound,
 };
 

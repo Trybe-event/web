@@ -893,6 +893,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The attendee's own activity across their events
+         * @description Only the caller's own memberships, connections and messages: counts, never anyone else's names or message contents. Events are published or ended ones the attendee is admitted to or left, newest start first.
+         */
+        get: operations["getMyActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events/{eventId}/attendees": {
         parameters: {
             query?: never;
@@ -1862,6 +1882,46 @@ export interface components {
                 /** @description Three or more events */
                 three_plus_events: number;
             };
+        };
+        MyActivity: {
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Across every event */
+            totals: {
+                /** @description Current connections */
+                connections: number;
+                /** @description Conversations with at least one message */
+                conversations: number;
+                /** @description Messages the attendee sent */
+                messages_sent: number;
+            };
+            events: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string | null;
+                /** @enum {string} */
+                status: "published" | "ended";
+                /** Format: date-time */
+                starts_at: string | null;
+                /** Format: date-time */
+                ends_at: string | null;
+                checkin_enabled: boolean;
+                /** @enum {string} */
+                membership_status: "active" | "left";
+                /** Format: date-time */
+                joined_at: string;
+                /** @description Checked in on at least one day */
+                checked_in: boolean;
+                /** @description Sessions saved to My agenda */
+                saved_sessions: number;
+                /** @description Current connections made at this event */
+                connections: number;
+                /** @description Conversations with those connections that have at least one message */
+                conversations: number;
+                /** @description Messages the attendee sent in those conversations */
+                messages_sent: number;
+            }[];
         };
         EventAnalytics: {
             /** Format: date-time */
@@ -3704,6 +3764,26 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["MyEvent"][];
                     };
+                };
+            };
+        };
+    };
+    getMyActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity across events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyActivity"];
                 };
             };
         };

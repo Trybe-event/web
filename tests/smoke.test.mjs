@@ -109,6 +109,7 @@ test("signed-out workspace visits go to their own sign-in", async () => {
     // web#14: the connections page is behind the attendee guard like the rest of
     // the workspace, so a signed-out visitor gets no lists and no URLs.
     ["/attendee/connections", "/attendee/sign-in"],
+    ["/attendee/activity", "/attendee/sign-in"],
     [
       "/organizer/events/f2d1a2a4-0f0e-4c1d-9d3a-5a5f3f6b7c01/share",
       "/organizer/sign-in",
