@@ -124,7 +124,7 @@ function harness(
         ),
     },
     "@/lib/legal": { legalContact: { email: "trybevent@gmail.com" } },
-    "@/components/organizer/signed-in-devices": {
+    "@/components/auth/signed-in-devices": {
       SignedInDevices: () => React.createElement("p", null, "Devices"),
     },
     ...dependencies,

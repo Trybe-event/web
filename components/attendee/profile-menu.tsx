@@ -31,9 +31,9 @@ export function AttendeeProfileMenu() {
           icon: ShieldCheck,
         },
         {
-          title: "Account actions",
-          description: "Sign out or manage account deletion",
-          href: "#account-actions",
+          title: "Account",
+          description: "Sign out or delete your account",
+          href: "/attendee/profile/account",
           icon: Fingerprint,
         },
       ].map(({ title, description, href, icon: Icon }) => (

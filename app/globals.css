@@ -697,20 +697,6 @@ body {
   line-height: 1.55;
   color: var(--muted);
 }
-.attendee-account-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 21px;
-  padding-block: 18px;
-  border-top: 1px solid var(--line);
-  scroll-margin-top: 90px;
-}
-.attendee-account-actions p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 6px;
-}
 .attendee-event-workspace {
   display: flex;
   flex-direction: column;
@@ -781,8 +767,7 @@ body {
     padding-block: 19px 16px;
   }
   .attendee-page-heading-row,
-  .attendee-onboarding-callout,
-  .attendee-account-actions {
+  .attendee-onboarding-callout {
     flex-wrap: wrap;
   }
   .attendee-page-heading-row > a {
