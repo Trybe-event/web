@@ -2576,3 +2576,39 @@ em {
     width: auto;
   }
 }
+
+/* Admin portal: a sidebar of sections beside the page on wide screens, and an iOS-style
+   segmented control above it on phones and tablets. */
+.admin-body {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 18px;
+}
+.admin-nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: start;
+}
+@media (max-width: 899px) {
+  .admin-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .admin-nav {
+    position: static;
+    flex-direction: row;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--chart-track);
+  }
+  .admin-nav .organizer-nav-item {
+    justify-content: center;
+    min-height: 32px;
+    padding: 6px 8px;
+  }
+}
