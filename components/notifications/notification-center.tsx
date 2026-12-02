@@ -69,10 +69,17 @@ function broadcastUnread(unread: number) {
     );
 }
 
+// NotificationCenter lists notifications. As a page it has room for a status line;
+// inside the bell's dropdown (panel) it is compact, scrolls on its own and calls
+// onNavigate when the reader leaves, so the dropdown closes.
 export function NotificationCenter({
   workspace = "attendee",
+  panel = false,
+  onNavigate,
 }: {
   workspace?: Workspace;
+  panel?: boolean;
+  onNavigate?: () => void;
 }) {
   const {
     items,
@@ -123,7 +130,10 @@ export function NotificationCenter({
   function open(n: Schemas["Notification"], href: string) {
     if (!n.read) void markRead([n.id]);
     if (aboutEmail(n.kind)) setEmailHelp(n);
-    else router.push(href);
+    else {
+      onNavigate?.();
+      router.push(href);
+    }
   }
 
   async function act(
@@ -169,18 +179,38 @@ export function NotificationCenter({
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">
-          Notifications
-          {unread > 0 && <UnreadBadge unread={unread} />}
-        </h1>
+    <div
+      className={
+        panel
+          ? "flex max-h-[min(72vh,560px)] flex-col"
+          : "mx-auto w-full max-w-2xl px-4 py-8"
+      }
+    >
+      <div
+        className={
+          panel
+            ? "flex items-center justify-between gap-3 border-b border-line px-4 py-3"
+            : "flex flex-wrap items-center justify-between gap-3"
+        }
+      >
+        {panel ? (
+          <h2 className="text-base font-bold">
+            Notifications
+            {unread > 0 && <UnreadBadge unread={unread} />}
+          </h2>
+        ) : (
+          <h1 className="text-2xl font-bold">
+            Notifications
+            {unread > 0 && <UnreadBadge unread={unread} />}
+          </h1>
+        )}
         <div className="flex gap-2">
           {workspace === "attendee" && (
             <ButtonLink
               href="/attendee/notifications/preferences"
               variant="secondary"
               size="sm"
+              onClick={onNavigate}
             >
               Preferences
             </ButtonLink>
@@ -197,7 +227,7 @@ export function NotificationCenter({
           )}
         </div>
       </div>
-      <p className="mt-1 text-sm text-muted">
+      <p className={panel ? "sr-only" : "mt-1 text-sm text-muted"}>
         {connected
           ? "Live. New notifications arrive on their own."
           : polling
@@ -208,12 +238,18 @@ export function NotificationCenter({
       </p>
 
       {failure && (
-        <div className="mt-4">
+        <div className={panel ? "px-4 pt-3" : "mt-4"}>
           <Alert>{failure}</Alert>
         </div>
       )}
 
-      <div className="mt-6 flex flex-col gap-3">
+      <div
+        className={
+          panel
+            ? "flex flex-col gap-2 overflow-y-auto overscroll-contain p-3"
+            : "mt-6 flex flex-col gap-3"
+        }
+      >
         {loading && items.length === 0 && (
           <>
             <Skeleton className="h-20" />
@@ -228,11 +264,7 @@ export function NotificationCenter({
         {items.map((n) => (
           <article
             key={n.id}
-            className={
-              n.read
-                ? "flex items-start gap-3 rounded-xl border border-line bg-surface p-4"
-                : "flex items-start gap-3 rounded-xl border border-lime bg-surface p-4"
-            }
+            className={`flex items-start gap-3 rounded-xl border bg-surface ${panel ? "p-3" : "p-4"} ${n.read ? "border-line" : "border-lime"}`}
           >
             {"actor" in n && n.actor?.full_name ? (
               <Avatar name={n.actor.full_name} size={36} />

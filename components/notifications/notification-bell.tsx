@@ -1,9 +1,8 @@
 "use client";
 
 import { Bell } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/lib/api/client";
 import {
@@ -13,6 +12,7 @@ import {
 } from "@/lib/notifications/links";
 import { streamWhileVisible } from "@/lib/visible-stream";
 
+import { NotificationCenter } from "./notification-center";
 import { NOTIFICATIONS_EVENT } from "./use-notification-stream";
 
 // MSW answers fetch, not EventSource, so mock mode falls back to polling.
@@ -78,25 +78,70 @@ export function NotificationBell({
     };
   }, [onCenter]);
 
+  // The bell opens a dropdown panel (a native popover: outside clicks and Escape close
+  // it) placed under the bell. It holds the full list only while open, and closes when
+  // the reader moves to another page.
+  const panelId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => panelRef.current?.hidePopover(), []);
+  useEffect(close, [pathname, close]);
+
+  function place() {
+    const panel = panelRef.current;
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!panel || !rect) return;
+    const phone = window.innerWidth < 640;
+    panel.style.top = `${Math.round(rect.bottom + 8)}px`;
+    panel.style.right = phone
+      ? "8px"
+      : `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+    panel.style.left = phone ? "8px" : "auto";
+  }
+
   const label = bellLabel(unread);
   return (
-    <Link
-      href={href}
-      className={`${className} relative`}
-      aria-label={
-        label ? `Notifications, ${unread} unread` : "Notifications, none unread"
-      }
-      aria-current={onCenter ? "page" : undefined}
-    >
-      <Bell size={18} aria-hidden="true" />
-      {label && (
-        <span
-          aria-hidden="true"
-          className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-lime px-1 text-[11px] font-bold leading-5 text-lime-ink"
-        >
-          {label}
-        </span>
-      )}
-    </Link>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        popoverTarget={panelId}
+        className={`${className} relative`}
+        aria-label={
+          label
+            ? `Notifications, ${unread} unread`
+            : "Notifications, none unread"
+        }
+        aria-expanded={open}
+        aria-haspopup="dialog"
+      >
+        <Bell size={18} aria-hidden="true" />
+        {label && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-lime px-1 text-[11px] font-bold leading-5 text-lime-ink"
+          >
+            {label}
+          </span>
+        )}
+      </button>
+      <div
+        ref={panelRef}
+        id={panelId}
+        popover="auto"
+        role="dialog"
+        aria-label="Notifications"
+        className="notification-panel"
+        onBeforeToggle={(event) => {
+          if (event.newState === "open") place();
+        }}
+        onToggle={(event) => setOpen(event.newState === "open")}
+      >
+        {open && (
+          <NotificationCenter workspace={workspace} panel onNavigate={close} />
+        )}
+      </div>
+    </>
   );
 }

@@ -1,0 +1,29 @@
+// The bell opens a dropdown panel in place instead of navigating to a page.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("the bell is a button that opens a popover panel, not a link", () => {
+  const bell = read("components/notifications/notification-bell.tsx");
+  assert.match(bell, /<button[\s\S]*popoverTarget=\{panelId\}/);
+  assert.match(bell, /popover="auto"/, "outside clicks and Escape close it");
+  assert.ok(!bell.includes("next/link"), "the bell no longer navigates");
+  assert.match(
+    bell,
+    /<NotificationCenter[\s\S]*panel[\s\S]*onNavigate=\{close\}/,
+  );
+  assert.match(
+    bell,
+    /useEffect\(close, \[pathname, close\]\)/,
+    "closes on navigation",
+  );
+});
+
+test("the panel list scrolls on its own and closes before navigating", () => {
+  const center = read("components/notifications/notification-center.tsx");
+  assert.match(center, /overflow-y-auto overscroll-contain/);
+  assert.match(center, /onNavigate\?\.\(\);\s*router\.push\(href\)/);
+});

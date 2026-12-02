@@ -2556,3 +2556,23 @@ em {
     color: var(--accent-ink);
   }
 }
+
+/* The bell's dropdown panel. A native popover sits in the top layer; the bell places it
+   under itself (full width less 8px margins on phones). */
+.notification-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(380px, calc(100vw - 16px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+@media (max-width: 639px) {
+  .notification-panel {
+    width: auto;
+  }
+}
