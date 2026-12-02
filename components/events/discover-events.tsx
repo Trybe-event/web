@@ -12,13 +12,12 @@ import { routes } from "@/lib/routes";
 export type DiscoverFilters = {
   category?: string;
   format?: DiscoverEvent["format"];
-  status?: "active" | DiscoverEvent["state"];
+  status?: DiscoverEvent["state"];
   price?: DiscoverEvent["pricing"];
   openOnly?: boolean;
 };
 
 const STATUS_OPTIONS = [
-  ["active", "Active (upcoming and happening now)"],
   ["upcoming", "Upcoming"],
   ["ongoing", "Happening now"],
   ["ended", "Ended"],
@@ -53,10 +52,7 @@ export function matchesFilters(event: DiscoverEvent, filters: DiscoverFilters) {
   return (
     (!filters.category || event.category === filters.category) &&
     (!filters.format || event.format === filters.format) &&
-    (!filters.status ||
-      (filters.status === "active"
-        ? event.state !== "ended"
-        : event.state === filters.status)) &&
+    (!filters.status || event.state === filters.status) &&
     (!filters.price || event.pricing === filters.price) &&
     (!filters.openOnly || event.registration_state === "open")
   );
