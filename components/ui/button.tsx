@@ -15,8 +15,8 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-white hover:bg-danger/90",
 };
 const sizes: Record<Size, string> = {
-  md: "min-h-11 px-5 text-sm",
-  sm: "min-h-9 px-3 text-sm",
+  md: "min-h-[40px] px-5 text-sm",
+  sm: "min-h-[34px] px-3 text-sm",
 };
 
 export function buttonClass(
