@@ -156,8 +156,8 @@ export function AttendeeActivity({
             </ol>
             <p className="text-xs text-muted">
               Checked in: scanned in on at least one day. Events without
-              check-in show as joined. Met: people you&apos;re connected with
-              who you connected with at that event.
+              check-in show as joined. Met: people you connected with at that
+              event and are still connected with.
             </p>
           </Card>
         </>
