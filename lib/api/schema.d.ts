@@ -1894,6 +1894,11 @@ export interface components {
                 conversations: number;
                 /** @description Messages the attendee sent */
                 messages_sent: number;
+                /** @description How many of those connections and conversations began in the last 30 days */
+                last_30_days: {
+                    connections: number;
+                    conversations: number;
+                };
             };
             events: {
                 /** Format: uuid */

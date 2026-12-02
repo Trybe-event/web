@@ -2114,11 +2114,18 @@ components:
         totals:
           type: object
           description: Across every event
-          required: [connections, conversations, messages_sent]
+          required: [connections, conversations, messages_sent, last_30_days]
           properties:
             connections: { type: integer, description: Current connections }
             conversations: { type: integer, description: Conversations with at least one message }
             messages_sent: { type: integer, description: Messages the attendee sent }
+            last_30_days:
+              type: object
+              description: How many of those connections and conversations began in the last 30 days
+              required: [connections, conversations]
+              properties:
+                connections: { type: integer }
+                conversations: { type: integer }
         events:
           type: array
           items:

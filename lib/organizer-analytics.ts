@@ -1,3 +1,5 @@
+import type { Change } from "./event-analytics";
+
 // Figures for the organizer's analytics across events. Kept apart from React so they
 // are testable. Every total is a sum of the per-event rows the page also shows.
 
@@ -132,4 +134,69 @@ export function summary(events: EventTotals[], attendees: Attendees): string {
 
 function percentText(rate: number) {
   return `${Math.round(rate * 100)}%`;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+// versus compares the latest event with the one before: "+3 vs last event".
+function versus(
+  latest: number | null,
+  previous: number | null,
+  format: (value: number) => string,
+): Change {
+  if (latest == null || previous == null)
+    return { direction: "flat", text: "No earlier event" };
+  const diff = latest - previous;
+  const shown = format(Math.abs(diff));
+  if (shown === format(0))
+    return { direction: "flat", text: "Same as last event" };
+  return diff > 0
+    ? { direction: "up", text: `+${shown} vs last event` }
+    : { direction: "down", text: `−${shown} vs last event` };
+}
+
+// changes gives each headline figure on the analytics page across events its note:
+// events started in the last 30 days, and for the rest the latest event that has
+// started compared with the one before it.
+export function changes(events: EventTotals[], now: Date) {
+  const since = now.getTime() - 30 * DAY;
+  const started = events.filter(
+    (e) => e.starts_at && new Date(e.starts_at).getTime() <= now.getTime(),
+  );
+  const recent = started.filter(
+    (e) => new Date(e.starts_at as string).getTime() >= since,
+  ).length;
+  const [previous, latest] =
+    started.slice(-2).length === 2
+      ? started.slice(-2)
+      : [undefined, started.at(-1)];
+  const scanned = started.filter((e) => e.checkin_enabled);
+  const [scannedBefore, scannedLatest] = scanned.slice(-2);
+  const rate = (e?: EventTotals) =>
+    e && e.admitted > 0 ? e.checked_in / e.admitted : null;
+  const count = (value: number) => value.toLocaleString("en");
+  return {
+    events:
+      recent > 0
+        ? ({ direction: "up", text: `+${recent} this month` } as Change)
+        : ({ direction: "flat", text: "None this month" } as Change),
+    admitted: versus(
+      latest?.admitted ?? null,
+      previous?.admitted ?? null,
+      count,
+    ),
+    showedUp:
+      scanned.length < 2
+        ? ({ direction: "flat", text: "No earlier event" } as Change)
+        : versus(
+            rate(scannedLatest),
+            rate(scannedBefore),
+            (v) => `${Math.round(v * 100)} pts`,
+          ),
+    perPerson: versus(
+      latest ? perPerson(latest.connections, came(latest)) : null,
+      previous ? perPerson(previous.connections, came(previous)) : null,
+      (v) => v.toFixed(1),
+    ),
+  };
 }

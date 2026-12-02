@@ -16,6 +16,7 @@ const javascript = ts.transpileModule(source, {
 }).outputText;
 const loaded = { exports: {} };
 vm.runInNewContext(`(function(module,exports){${javascript}\n})`, {
+  Date,
   Map,
   Math,
   Number,
@@ -33,6 +34,7 @@ const {
   timeline,
   runningTotal,
   summary,
+  eventChanges,
 } = loaded.exports;
 
 const analytics = {
@@ -224,4 +226,56 @@ test("hours read like a clock and the timeline has no gaps", () => {
   );
   assert.equal(all.length, 60);
   assert.equal(all.at(-1).registrations, 2);
+});
+
+test("event tiles say what changed in plain notes", () => {
+  const base = {
+    range: "all",
+    activity: { registrations: 0, connections: 0 },
+    previous: null,
+    byDay: [
+      { day: "2026-11-20", registrations: 4 },
+      { day: "2026-11-28", registrations: 2 },
+      { day: "2026-12-02", registrations: 1 },
+    ],
+    today: "2026-12-02",
+    registered: 7,
+    admitted: 5,
+    capacity: 5,
+    checkedIn: 3,
+    notCheckedIn: 2,
+    questionsAsked: 3,
+    questionsAnswered: 1,
+    connections: 3,
+    people: 3,
+  };
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const all = plain(eventChanges(base));
+  assert.deepEqual(all.registered, { direction: "up", text: "+3 this week" });
+  assert.deepEqual(all.admitted, { direction: "up", text: "Full" });
+  assert.deepEqual(all.showedUp, { direction: "flat", text: "2 not yet" });
+  assert.deepEqual(all.questions, { direction: "down", text: "2 waiting" });
+  assert.deepEqual(all.connections, {
+    direction: "flat",
+    text: "1.0 per person",
+  });
+
+  const week = plain(
+    eventChanges({
+      ...base,
+      range: "7d",
+      activity: { registrations: 2, connections: 0 },
+      previous: { registrations: 5, connections: 0 },
+      capacity: 10,
+    }),
+  );
+  assert.deepEqual(week.registered, {
+    direction: "down",
+    text: "+2 in 7 days",
+  });
+  assert.deepEqual(week.connections, {
+    direction: "flat",
+    text: "None in 7 days",
+  });
+  assert.deepEqual(week.admitted, { direction: "flat", text: "5 places left" });
 });

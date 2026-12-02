@@ -5,6 +5,7 @@ import { percent, shortDay } from "@/lib/event-analytics";
 import {
   byCategory,
   came,
+  changes,
   perPerson,
   ratio,
   returning,
@@ -34,6 +35,7 @@ export function OrganizerAnalyticsView({
   attendees: Attendees;
 }) {
   const t = totals(events);
+  const c = changes(events, new Date());
   const categories = byCategory(events);
   const back = returning(attendees);
   const bestShare = Math.max(0, ...categories.map((c) => c.perPerson ?? 0));
@@ -73,27 +75,28 @@ export function OrganizerAnalyticsView({
           >
             <Stat
               label="Events"
+              info="Published and ended events"
               value={n(t.events)}
-              caption={`${n(t.events - t.ended)} published, ${n(t.ended)} ended`}
+              change={c.events}
             />
             <Stat
               label="Admitted"
+              info="Admitted registrations, added up across events"
               value={n(t.admitted)}
-              caption="Admitted registrations, added up across events"
+              change={c.admitted}
             />
             <Stat
               label="Showed up"
+              info="Checked in over admitted, at events with check-in on"
               value={percent(t.checkinRate)}
-              caption={
-                t.checkinEvents
-                  ? `${n(t.checkedIn)} checked in, at the ${t.checkinEvents === 1 ? "event" : `${n(t.checkinEvents)} events`} with check-in on`
-                  : "Turn on check-in to measure who came"
-              }
+              change={c.showedUp}
+              meter={t.checkinRate ?? undefined}
             />
             <Stat
-              label="Connections per person"
+              label="Per person"
+              info="Connections made per person who came (admitted, where check-in was off)"
               value={ratio(t.perPerson)}
-              caption={`${n(t.connections)} connections over ${n(t.people)} people who came (or were admitted, where check-in was off)`}
+              change={c.perPerson}
             />
           </section>
 

@@ -1,3 +1,5 @@
+import type { Change } from "./event-analytics";
+
 // Words and states for the attendee's activity page. Kept apart from React so they are
 // testable. Every figure is about the attendee's own events, connections and messages.
 
@@ -59,18 +61,53 @@ export function eventFacts(e: ActivityEvent): string[] {
   return facts;
 }
 
-// summary is the page's opening sentence.
-export function summary(events: ActivityEvent[], totals: Totals): string {
-  if (events.length === 0)
-    return "Join an event and your timeline starts here.";
+const DAY = 24 * 60 * 60 * 1000;
+
+function recent(count: number, total: number): Change {
+  if (total === 0) return { direction: "flat", text: "None yet" };
+  return count > 0
+    ? { direction: "up", text: `+${count.toLocaleString("en")} this month` }
+    : { direction: "flat", text: "None new this month" };
+}
+
+// tiles gives each headline figure on the Activity page its value and change note.
+// "This month" is the last 30 days. Missed: an event with check-in that has ended
+// without the attendee being checked in.
+export function tiles(
+  events: (ActivityEvent & { joined_at: string })[],
+  totals: Totals & {
+    last_30_days: { connections: number; conversations: number };
+  },
+  now: Date,
+) {
+  const since = now.getTime() - 30 * DAY;
+  const joinedRecently = events.filter(
+    (e) => new Date(e.joined_at).getTime() >= since,
+  ).length;
   const checkedIn = events.filter((e) => e.checked_in).length;
-  let text = `You've joined ${plural(events.length, "event")}`;
-  text += checkedIn ? ` and checked in at ${plural(checkedIn, "event")}.` : ".";
-  if (totals.connections === 0)
-    return `${text} You haven't connected with anyone yet. The attendee list at your next event is a good place to start.`;
-  text += ` You're connected with ${plural(totals.connections, "person", "people")}`;
-  text += totals.conversations
-    ? `, and you've had ${plural(totals.conversations, "conversation")}.`
-    : ", but you haven't started a conversation yet.";
-  return text;
+  const missed = events.filter(
+    (e) =>
+      e.membership_status === "active" &&
+      e.checkin_enabled &&
+      !e.checked_in &&
+      (e.status === "ended" ||
+        (e.ends_at !== null && new Date(e.ends_at).getTime() < now.getTime())),
+  ).length;
+  return {
+    events: recent(joinedRecently, events.length),
+    checkedIn: {
+      value: checkedIn,
+      change:
+        missed > 0
+          ? ({ direction: "down", text: `Missed ${missed}` } as Change)
+          : checkedIn > 0
+            ? ({ direction: "up", text: "None missed" } as Change)
+            : ({ direction: "flat", text: "None yet" } as Change),
+    },
+    connections: recent(totals.last_30_days.connections, totals.connections),
+    conversations: recent(
+      totals.last_30_days.conversations,
+      totals.conversations,
+    ),
+  };
 }

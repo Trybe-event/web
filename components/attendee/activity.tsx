@@ -6,12 +6,17 @@ import {
   STATE_LABELS,
   eventFacts,
   eventState,
-  summary,
+  tiles,
   type ActivityEvent,
   type Totals,
 } from "@/lib/attendee-activity";
 
-type Item = ActivityEvent & { id: string; name: string; slug: string | null };
+type Item = ActivityEvent & {
+  id: string;
+  name: string;
+  slug: string | null;
+  joined_at: string;
+};
 
 function n(value: number) {
   return value.toLocaleString("en");
@@ -35,10 +40,12 @@ export function AttendeeActivity({
   now,
 }: {
   events: Item[];
-  totals: Totals;
+  totals: Totals & {
+    last_30_days: { connections: number; conversations: number };
+  };
   now: Date;
 }) {
-  const checkedIn = events.filter((e) => e.checked_in).length;
+  const t = tiles(events, totals, now);
   return (
     <div className="space-y-4">
       <header className="attendee-page-heading">
@@ -58,45 +65,42 @@ export function AttendeeActivity({
         </EmptyState>
       ) : (
         <>
-          <Card
-            className="p-4 text-base leading-relaxed sm:p-5"
-            style={{ background: "var(--chart-track)" }}
-          >
-            {summary(events, totals)}
-          </Card>
-
           <section
             aria-label="Your totals"
             className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
           >
             <Stat
               label="Events"
+              info="Events you joined"
               value={n(events.length)}
-              caption={`Joined. Checked in at ${n(checkedIn)}`}
+              change={t.events}
+            />
+            <Stat
+              label="Checked in"
+              info="Events you were scanned in at, on at least one day"
+              value={n(t.checkedIn.value)}
+              of={n(events.length)}
+              change={t.checkedIn.change}
+              meter={t.checkedIn.value / events.length}
             />
             <Stat
               label="Connections"
+              info="People you're connected with now"
               value={n(totals.connections)}
-              caption="People you're connected with now"
+              change={t.connections}
             />
             <Stat
               label="Conversations"
+              info="Conversations with at least one message"
               value={n(totals.conversations)}
-              caption="With at least one message"
-            />
-            <Stat
-              label="Messages sent"
-              value={n(totals.messages_sent)}
-              caption="By you, to your connections"
+              change={t.conversations}
             />
           </section>
 
           <Card className="space-y-4 p-4 sm:p-5">
             <div>
               <h2 className="text-base font-semibold">Timeline</h2>
-              <p className="text-sm text-muted">
-                Each event you joined, newest first, and what came of it.
-              </p>
+              <p className="text-sm text-muted">Newest first</p>
             </div>
             <ol className="relative space-y-5 border-l border-line pl-5">
               {events.map((e) => {
@@ -154,11 +158,6 @@ export function AttendeeActivity({
                 );
               })}
             </ol>
-            <p className="text-xs text-muted">
-              Checked in: scanned in on at least one day. Events without
-              check-in show as joined. Met: people you connected with at that
-              event and are still connected with.
-            </p>
           </Card>
         </>
       )}

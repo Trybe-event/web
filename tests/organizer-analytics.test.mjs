@@ -16,11 +16,12 @@ const javascript = ts.transpileModule(source, {
 }).outputText;
 const loaded = { exports: {} };
 vm.runInNewContext(`(function(module,exports){${javascript}\n})`, {
+  Date,
   Map,
   Math,
   Number,
 })(loaded, loaded.exports);
-const { totals, byCategory, summary, came } = loaded.exports;
+const { totals, byCategory, summary, came, changes } = loaded.exports;
 
 const event = (over) => ({
   id: "e",
@@ -125,4 +126,63 @@ test("summary says what happened in plain words", () => {
     }),
     /^Publish an event/,
   );
+});
+
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test("the latest event is compared with the one before", () => {
+  const now = new Date("2026-12-02T12:00:00Z");
+  const list = [
+    event({
+      id: "a",
+      starts_at: "2026-10-01T09:00:00Z",
+      checkin_enabled: true,
+      admitted: 10,
+      checked_in: 8,
+      connections: 4,
+    }),
+    event({
+      id: "b",
+      starts_at: "2026-11-20T09:00:00Z",
+      checkin_enabled: true,
+      admitted: 12,
+      checked_in: 6,
+      connections: 12,
+    }),
+    event({
+      id: "c",
+      status: "published",
+      starts_at: "2027-01-10T09:00:00Z",
+      admitted: 40,
+    }),
+  ];
+  const c = plain(changes(list, now));
+  assert.deepEqual(c.events, { direction: "up", text: "+1 this month" });
+  assert.deepEqual(c.admitted, { direction: "up", text: "+2 vs last event" });
+  assert.deepEqual(c.showedUp, {
+    direction: "down",
+    text: "−30 pts vs last event",
+  });
+  assert.deepEqual(c.perPerson, {
+    direction: "up",
+    text: "+1.5 vs last event",
+  });
+
+  const one = plain(changes([list[0]], now));
+  assert.deepEqual(one.admitted, {
+    direction: "flat",
+    text: "No earlier event",
+  });
+  assert.deepEqual(one.events, { direction: "flat", text: "None this month" });
+
+  const same = plain(
+    changes(
+      [list[0], { ...list[0], id: "d", starts_at: "2026-11-01T09:00:00Z" }],
+      now,
+    ),
+  );
+  assert.deepEqual(same.admitted, {
+    direction: "flat",
+    text: "Same as last event",
+  });
 });
