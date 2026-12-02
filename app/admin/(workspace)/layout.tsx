@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AdminNav } from "@/components/admin/admin-nav";
 import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -15,7 +16,7 @@ export default async function AdministratorLayout({
   return (
     <main className="workspace">
       <header className="workspace-header">
-        <Link href="/admin/reports" aria-label="Trybe moderation home">
+        <Link href="/admin" aria-label="Trybe admin home">
           <Logo />
         </Link>
         <div>
@@ -28,7 +29,10 @@ export default async function AdministratorLayout({
         </div>
       </header>
       {allowed ? (
-        children
+        <div className="admin-body">
+          <AdminNav />
+          <div className="min-w-0">{children}</div>
+        </div>
       ) : (
         <Alert>
           Moderation access could not be confirmed.{" "}

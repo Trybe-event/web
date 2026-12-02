@@ -1317,6 +1317,21 @@ paths:
                 details: { type: string, maxLength: 1000 }
       responses:
         "201": { description: Report received }
+  /admin/overview:
+    get:
+      tags: [admin]
+      operationId: getAdminOverview
+      summary: Platform totals for the admin overview
+      description: >-
+        Counts only: no names, contact details or message contents. Each figure with a
+        change carries its total plus what happened in the last 30 days and the 30 days
+        before.
+      x-account: admin
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: Platform totals
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminOverview" } } }
   /admin/reports:
     get:
       tags: [admin]
@@ -2146,6 +2161,38 @@ components:
               connections: { type: integer, description: Current connections made at this event }
               conversations: { type: integer, description: Conversations with those connections that have at least one message }
               messages_sent: { type: integer, description: Messages the attendee sent in those conversations }
+    RecentCount:
+      type: object
+      required: [total, last_30_days, previous_30_days]
+      properties:
+        total: { type: integer }
+        last_30_days: { type: integer }
+        previous_30_days: { type: integer }
+    AdminOverview:
+      type: object
+      required: [users, events, registrations, check_ins, connections, messages, generated_at]
+      properties:
+        generated_at: { type: string, format: date-time }
+        users:
+          type: object
+          required: [attendees, organizers, admins, new]
+          properties:
+            attendees: { type: integer, description: Accounts not deleted }
+            organizers: { type: integer, description: Accounts not deleted }
+            admins: { type: integer }
+            new: { $ref: "#/components/schemas/RecentCount", description: "Attendee and organizer sign-ups" }
+        events:
+          type: object
+          required: [draft, published, ended, newly_published]
+          properties:
+            draft: { type: integer }
+            published: { type: integer }
+            ended: { type: integer }
+            newly_published: { $ref: "#/components/schemas/RecentCount", description: "Total is published plus ended; recent counts use the publish date" }
+        registrations: { $ref: "#/components/schemas/RecentCount", description: Registrations in any status }
+        check_ins: { $ref: "#/components/schemas/RecentCount", description: "Total is registrations checked in at least once; recent counts are check-ins, one per person per day" }
+        connections: { $ref: "#/components/schemas/RecentCount", description: "Total is current connections" }
+        messages: { $ref: "#/components/schemas/RecentCount" }
     EventAnalytics:
       type: object
       required: [range, activity, previous, funnel, registrations, checkin, sessions, networking, engagement, questions, generated_at]

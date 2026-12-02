@@ -1105,6 +1105,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform totals for the admin overview
+         * @description Counts only: no names, contact details or message contents. Each figure with a change carries its total plus what happened in the last 30 days and the 30 days before.
+         */
+        get: operations["getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports": {
         parameters: {
             query?: never;
@@ -1927,6 +1947,38 @@ export interface components {
                 /** @description Messages the attendee sent in those conversations */
                 messages_sent: number;
             }[];
+        };
+        RecentCount: {
+            total: number;
+            last_30_days: number;
+            previous_30_days: number;
+        };
+        AdminOverview: {
+            /** Format: date-time */
+            generated_at: string;
+            users: {
+                /** @description Accounts not deleted */
+                attendees: number;
+                /** @description Accounts not deleted */
+                organizers: number;
+                admins: number;
+                /** @description Attendee and organizer sign-ups */
+                new: components["schemas"]["RecentCount"];
+            };
+            events: {
+                draft: number;
+                published: number;
+                ended: number;
+                /** @description Total is published plus ended; recent counts use the publish date */
+                newly_published: components["schemas"]["RecentCount"];
+            };
+            /** @description Registrations in any status */
+            registrations: components["schemas"]["RecentCount"];
+            /** @description Total is registrations checked in at least once; recent counts are check-ins, one per person per day */
+            check_ins: components["schemas"]["RecentCount"];
+            /** @description Total is current connections */
+            connections: components["schemas"]["RecentCount"];
+            messages: components["schemas"]["RecentCount"];
         };
         EventAnalytics: {
             /** Format: date-time */
@@ -4081,6 +4133,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
             };
         };
     };

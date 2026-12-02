@@ -73,6 +73,7 @@ export const CONTRACT_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ["POST", "/blocks"],
   ["DELETE", "/blocks/{attendeeId}"],
   ["POST", "/reports"],
+  ["GET", "/admin/overview"],
   ["GET", "/admin/reports"],
   ["GET", "/admin/reports/{reportId}"],
   ["POST", "/admin/reports/{reportId}/actions"],
