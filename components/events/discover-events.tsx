@@ -12,13 +12,12 @@ import { routes } from "@/lib/routes";
 export type DiscoverFilters = {
   category?: string;
   format?: DiscoverEvent["format"];
-  status?: "active" | DiscoverEvent["state"];
+  status?: DiscoverEvent["state"];
   price?: DiscoverEvent["pricing"];
   openOnly?: boolean;
 };
 
 const STATUS_OPTIONS = [
-  ["active", "Active (upcoming and happening now)"],
   ["upcoming", "Upcoming"],
   ["ongoing", "Happening now"],
   ["ended", "Ended"],
@@ -53,10 +52,7 @@ export function matchesFilters(event: DiscoverEvent, filters: DiscoverFilters) {
   return (
     (!filters.category || event.category === filters.category) &&
     (!filters.format || event.format === filters.format) &&
-    (!filters.status ||
-      (filters.status === "active"
-        ? event.state !== "ended"
-        : event.state === filters.status)) &&
+    (!filters.status || event.state === filters.status) &&
     (!filters.price || event.pricing === filters.price) &&
     (!filters.openOnly || event.registration_state === "open")
   );
@@ -122,14 +118,12 @@ export async function DiscoverEvents({
           Public events
         </h2>
         <p className="text-sm text-muted">
-          Upcoming and live events first, then past events. Open one to see its
-          program and join. Private events are only reachable through their
-          invitation link.
+          Upcoming first. Private events open only by invitation link.
         </p>
       </div>
       <form
         method="get"
-        className="flex flex-wrap items-end gap-3"
+        className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3"
         aria-label="Filter events"
       >
         <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -171,7 +165,7 @@ export async function DiscoverEvents({
             <option value="hybrid">In person and online</option>
           </Select>
         </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+        <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="open"
@@ -180,7 +174,7 @@ export async function DiscoverEvents({
           />
           Open for registration
         </label>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" className="col-span-2">
           Show events
         </Button>
         {filtered && (

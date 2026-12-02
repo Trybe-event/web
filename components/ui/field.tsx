@@ -52,7 +52,7 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
 }
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {
-  return <input className={cn(control, "min-h-11", className)} {...rest} />;
+  return <input className={cn(control, "min-h-[36px]", className)} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: ComponentProps<"textarea">) {
@@ -60,5 +60,10 @@ export function Textarea({ className, ...rest }: ComponentProps<"textarea">) {
 }
 
 export function Select({ className, ...rest }: ComponentProps<"select">) {
-  return <select className={cn(control, "min-h-11", className)} {...rest} />;
+  return (
+    <select
+      className={cn(control, "ui-select min-h-[36px]", className)}
+      {...rest}
+    />
+  );
 }

@@ -71,6 +71,7 @@ const membership = (id, networkingState, endsAt = "2026-10-15T18:00:00Z") => ({
     status: "active",
     joined_at: "2026-10-01T09:00:00Z",
   },
+  feedback_given: false,
 });
 
 const connection = (eventId, connectedAt, id = `connection-${eventId}`) => ({
@@ -91,6 +92,7 @@ test("a first accepted connection earns the prompt for its event", () => {
       eventName: "Event atlas",
       trigger: "connection",
       triggeredAt: "2026-10-16T09:00:00Z",
+      given: false,
     },
   ]);
 });
@@ -169,26 +171,37 @@ test("the newest trigger is offered first", () => {
   );
 });
 
-test("an answered or dismissed event never prompts again", () => {
+test("only the newest event prompts, once, and older ones never queue up", () => {
   const candidates = plain(
     rankFeedbackCandidates(
-      [membership("first", "closed"), membership("second", "closed")],
+      [
+        membership("older", "closed", "2026-10-10T18:00:00Z"),
+        membership("newest", "closed", "2026-10-20T18:00:00Z"),
+      ],
       [],
     ),
   );
-  assert.equal(nextFeedbackCandidate(candidates, {}).eventId, "first");
+  assert.equal(nextFeedbackCandidate(candidates, {}).eventId, "newest");
   assert.equal(
-    nextFeedbackCandidate(candidates, { first: "dismissed" }).eventId,
-    "second",
-  );
-  assert.equal(
-    nextFeedbackCandidate(candidates, {
-      first: "dismissed",
-      second: "submitted",
-    }),
+    nextFeedbackCandidate(candidates, { newest: "submitted" }),
     null,
-    "nothing is left to ask",
+    "answering the newest does not bring up the older event",
   );
+  assert.equal(
+    nextFeedbackCandidate(candidates, { newest: "dismissed" }),
+    null,
+  );
+});
+
+test("a rating the server already has stops the prompt on every device", () => {
+  const rated = { ...membership("newest", "closed"), feedback_given: true };
+  const candidates = plain(
+    rankFeedbackCandidates(
+      [membership("older", "closed", "2026-10-01T18:00:00Z"), rated],
+      [],
+    ),
+  );
+  assert.equal(nextFeedbackCandidate(candidates, {}), null);
 });
 
 test("decisions survive storage that is empty, broken or foreign", () => {

@@ -301,3 +301,86 @@ export function summary(
   }
   return parts.join(" ");
 }
+
+// Change is the note under a headline figure: up (green), down (red) or flat (grey),
+// such as "+1 this month" or "Same as last event".
+export type Change = { direction: "up" | "down" | "flat"; text: string };
+
+function minusDays(day: string, days: number): string {
+  const [y = 1970, m = 1, d = 1] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+}
+
+// eventChanges gives each headline figure on an event's analytics page its note. With
+// a 7 or 30 day range, new activity is compared with the same length of time before;
+// for all time, registrations look at the last 7 days of the event's own calendar.
+export function eventChanges(input: {
+  range: string;
+  activity: { registrations: number; connections: number };
+  previous: { registrations: number; connections: number } | null;
+  byDay: { day: string; registrations: number }[];
+  today: string;
+  registered: number;
+  admitted: number;
+  capacity?: number | null;
+  checkedIn: number;
+  notCheckedIn: number;
+  questionsAsked: number;
+  questionsAnswered: number;
+  connections: number;
+  people: number;
+}) {
+  const i = input;
+  const days = i.range === "7d" ? 7 : 30;
+  const compared = (now: number, before: number): Change => {
+    if (now === 0) return { direction: "flat", text: `None in ${days} days` };
+    return {
+      direction: now > before ? "up" : now < before ? "down" : "flat",
+      text: `+${now.toLocaleString("en")} in ${days} days`,
+    };
+  };
+  const weekStart = minusDays(i.today, 6);
+  const thisWeek = i.byDay
+    .filter((d) => d.day >= weekStart && d.day <= i.today)
+    .reduce((sum, d) => sum + d.registrations, 0);
+  const unanswered = i.questionsAsked - i.questionsAnswered;
+  return {
+    registered: i.previous
+      ? compared(i.activity.registrations, i.previous.registrations)
+      : thisWeek > 0
+        ? ({ direction: "up", text: `+${thisWeek} this week` } as Change)
+        : ({ direction: "flat", text: "None this week" } as Change),
+    admitted: i.capacity
+      ? i.admitted >= i.capacity
+        ? ({ direction: "up", text: "Full" } as Change)
+        : ({
+            direction: "flat",
+            text: `${(i.capacity - i.admitted).toLocaleString("en")} places left`,
+          } as Change)
+      : ({
+          direction: "flat",
+          text: `of ${i.registered.toLocaleString("en")} registered`,
+        } as Change),
+    showedUp:
+      i.notCheckedIn === 0 && i.checkedIn > 0
+        ? ({ direction: "up", text: "Everyone came" } as Change)
+        : ({
+            direction: "flat",
+            text: `${i.notCheckedIn.toLocaleString("en")} not yet`,
+          } as Change),
+    questions:
+      i.questionsAsked === 0
+        ? ({ direction: "flat", text: "None yet" } as Change)
+        : unanswered > 0
+          ? ({ direction: "down", text: `${unanswered} waiting` } as Change)
+          : ({ direction: "up", text: "All answered" } as Change),
+    connections: i.previous
+      ? compared(i.activity.connections, i.previous.connections)
+      : i.connections === 0 || i.people === 0
+        ? ({ direction: "flat", text: "None yet" } as Change)
+        : ({
+            direction: "flat",
+            text: `${(i.connections / i.people).toFixed(1)} per person`,
+          } as Change),
+  };
+}
