@@ -54,10 +54,12 @@ const CHANGE_STYLE = {
   },
 } as const;
 
-// Info shows a figure's definition on hover, or on focus for keyboard and touch.
+// Info shows a figure's definition on hover, or on focus for keyboard and touch. The
+// tip is placed against the tile (its nearest positioned parent), not the icon, so it
+// spans the tile's width and never runs off a phone screen.
 function Info({ label, text }: { label: string; text: string }) {
   return (
-    <span className="group relative inline-flex">
+    <span className="group inline-flex">
       <span
         tabIndex={0}
         role="img"
@@ -68,7 +70,7 @@ function Info({ label, text }: { label: string; text: string }) {
       </span>
       <span
         role="tooltip"
-        className="pointer-events-none absolute right-0 top-5 z-10 hidden w-48 rounded-md border border-line bg-surface p-2 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
+        className="pointer-events-none absolute inset-x-2 top-9 z-10 hidden rounded-md border border-line bg-surface p-2 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
       >
         {text}
       </span>
@@ -98,7 +100,7 @@ export function Stat({
   const style = CHANGE_STYLE[change.direction];
   const Icon = style.icon;
   return (
-    <Card className="flex min-w-0 flex-col gap-1.5 p-4">
+    <Card className="relative flex min-w-0 flex-col gap-1.5 p-4">
       <p className="flex items-center justify-between gap-2 text-sm text-muted">
         <span className="truncate">{label}</span>
         <Info label={label} text={info} />
