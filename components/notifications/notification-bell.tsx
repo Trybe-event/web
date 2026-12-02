@@ -60,12 +60,16 @@ export function NotificationBell({
     let poll: ReturnType<typeof setInterval> | undefined;
     if (mockMode) poll = setInterval(() => void refresh(), 20_000);
     else if (!onCenter)
-      stop = streamWhileVisible("/api/notifications/stream", (source) => {
-        source.onmessage = () => void refresh();
-        // Every (re)open refetches the count, so nothing missed while the stream
-        // was closed or dropped is lost.
-        source.onopen = () => void refresh();
-      });
+      stop = streamWhileVisible(
+        "/api/notifications/stream",
+        (source) => {
+          source.onmessage = () => void refresh();
+          // Every (re)open refetches the count, so nothing missed while the stream
+          // was closed or dropped is lost.
+          source.onopen = () => void refresh();
+        },
+        () => void refresh(),
+      );
     return () => {
       active = false;
       window.removeEventListener(NOTIFICATIONS_EVENT, fromCenter);
