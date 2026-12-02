@@ -102,7 +102,9 @@ export function AttendeeActivity({
               <h2 className="text-base font-semibold">Timeline</h2>
               <p className="text-sm text-muted">Newest first</p>
             </div>
-            <ol className="relative space-y-5 border-l border-line pl-5">
+            {/* The line is the list's 1px left border, 20px left of each item; each dot
+                is centred on it at left -20.5px. */}
+            <ol className="relative space-y-5 border-l border-line pl-[20px]">
               {events.map((e) => {
                 const state = eventState(e, now);
                 const facts = eventFacts(e);
@@ -114,7 +116,7 @@ export function AttendeeActivity({
                   <li key={e.id} className="relative">
                     <span
                       aria-hidden="true"
-                      className="absolute -left-[27px] top-1.5 size-3 rounded-full border-2"
+                      className="absolute left-[-20.5px] top-[5px] size-3 -translate-x-1/2 rounded-full border-2"
                       style={{
                         background:
                           state === "checked_in"
