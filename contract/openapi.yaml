@@ -2230,10 +2230,11 @@ components:
         method: { type: string, enum: [scan, manual] }
     MyEvent:
       type: object
-      required: [event, membership]
+      required: [event, membership, feedback_given]
       properties:
         event: { $ref: "#/components/schemas/PublicEvent" }
         membership: { $ref: "#/components/schemas/Membership" }
+        feedback_given: { type: boolean, description: Whether the attendee already rated this event }
 
     ConnectionRequest:
       type: object

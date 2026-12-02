@@ -36,6 +36,7 @@ export const MOCK_MY_EVENTS: MyEvent[] = [
       status: "active",
       joined_at: at(-14),
     },
+    feedback_given: false,
   },
   {
     event: {
@@ -63,6 +64,7 @@ export const MOCK_MY_EVENTS: MyEvent[] = [
       status: "active",
       joined_at: at(-3),
     },
+    feedback_given: false,
   },
 ];
 
