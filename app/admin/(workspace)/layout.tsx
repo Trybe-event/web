@@ -15,7 +15,7 @@ export default async function AdministratorLayout({
   return (
     <main className="workspace">
       <header className="workspace-header">
-        <Link href="/admin/reports" aria-label="Trybe moderation home">
+        <Link href="/admin" aria-label="Trybe admin home">
           <Logo />
         </Link>
         <div>
@@ -27,6 +27,15 @@ export default async function AdministratorLayout({
           <SignOut />
         </div>
       </header>
+      {allowed && (
+        <nav
+          aria-label="Admin"
+          className="mb-4 flex gap-4 text-sm font-semibold"
+        >
+          <Link href="/admin">Overview</Link>
+          <Link href="/admin/reports">Reports</Link>
+        </nav>
+      )}
       {allowed ? (
         children
       ) : (
