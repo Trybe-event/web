@@ -18,6 +18,8 @@ export type FeedbackCandidate = {
   trigger: FeedbackTrigger;
   /** The moment that triggered the prompt, used only to order candidates. */
   triggeredAt: string;
+  /** The server already has this attendee's rating for the event. */
+  given: boolean;
 };
 
 /** A prompt is offered once per event: either it was answered or it was dismissed. */
@@ -58,7 +60,7 @@ export function rankFeedbackCandidates(
   }
 
   const candidates: FeedbackCandidate[] = [];
-  for (const { event, membership } of memberships) {
+  for (const { event, membership, feedback_given: given } of memberships) {
     if (membership.status !== "active") continue;
     const eventId = membership.event_id;
     const connectedAt = latestConnectionAt.get(eventId);
@@ -68,6 +70,7 @@ export function rankFeedbackCandidates(
         eventName: event.name,
         trigger: "connection",
         triggeredAt: connectedAt,
+        given,
       });
     } else if (event.networking_state === "closed") {
       candidates.push({
@@ -75,6 +78,7 @@ export function rankFeedbackCandidates(
         eventName: event.name,
         trigger: "networking_closed",
         triggeredAt: event.ends_at,
+        given,
       });
     }
   }
@@ -86,16 +90,19 @@ export function rankFeedbackCandidates(
   );
 }
 
-/** The first candidate the attendee has not answered or dismissed yet. */
+/**
+ * Only the most recent event can prompt, and only until it is answered (on any device)
+ * or dismissed here. Older events never queue up behind it: the next prompt waits for
+ * the attendee's next event.
+ */
 export function nextFeedbackCandidate(
   candidates: readonly FeedbackCandidate[],
   decisions: FeedbackDecisions,
 ): FeedbackCandidate | null {
-  return (
-    candidates.find(
-      (candidate) => decisions[candidate.eventId] === undefined,
-    ) ?? null
-  );
+  const newest = candidates[0];
+  return newest && !newest.given && decisions[newest.eventId] === undefined
+    ? newest
+    : null;
 }
 
 /**

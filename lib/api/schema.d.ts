@@ -2063,6 +2063,8 @@ export interface components {
         MyEvent: {
             event: components["schemas"]["PublicEvent"];
             membership: components["schemas"]["Membership"];
+            /** @description Whether the attendee already rated this event */
+            feedback_given: boolean;
         };
         ConnectionRequest: {
             /** Format: uuid */
