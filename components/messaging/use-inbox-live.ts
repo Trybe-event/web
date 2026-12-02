@@ -59,6 +59,7 @@ export function useInboxLive(): number {
           if (source.readyState !== EventSource.OPEN) missed = true;
         };
       },
+      () => setRevision((value) => value + 1),
     );
   }, []);
 

@@ -29,6 +29,8 @@ const emptyHeld: Held = { items: [], unread: 0 };
 export function useNotificationStream() {
   const [held, setHeld] = useState<Held>(emptyHeld);
   const [connected, setConnected] = useState(false);
+  // True while the stream cannot connect and the list is fetched on a timer instead.
+  const [polling, setPolling] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Starts true: the effect body must not call setState synchronously.
   const [loading, setLoading] = useState(true);
@@ -107,6 +109,7 @@ export function useNotificationStream() {
         };
         source.onopen = () => {
           setConnected(true);
+          setPolling(false);
           // The browser reconnected on its own (Last-Event-ID resume), or the tab
           // came back. Recover anything missed while there was no connection.
           if (missed) {
@@ -122,6 +125,10 @@ export function useNotificationStream() {
             missed = true;
           }
         };
+      },
+      () => {
+        setPolling(true);
+        void load();
       },
     );
     return () => {
@@ -164,7 +171,15 @@ export function useNotificationStream() {
     return true;
   }, []);
 
-  return { ...held, connected, failure, loading, markRead, markAllRead };
+  return {
+    ...held,
+    connected,
+    polling,
+    failure,
+    loading,
+    markRead,
+    markAllRead,
+  };
 }
 
 // Broadcast unread changes so the workspace-shell badge (web#11 wiring) can

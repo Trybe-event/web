@@ -74,8 +74,16 @@ export function NotificationCenter({
 }: {
   workspace?: Workspace;
 }) {
-  const { items, unread, connected, failure, loading, markRead, markAllRead } =
-    useNotificationStream();
+  const {
+    items,
+    unread,
+    connected,
+    polling,
+    failure,
+    loading,
+    markRead,
+    markAllRead,
+  } = useNotificationStream();
   const [actingId, setActingId] = useState<string | null>(null);
   const pendingAction = useRef(false);
   const [handledRequests, setHandledRequests] = useState<Set<string>>(
@@ -192,9 +200,11 @@ export function NotificationCenter({
       <p className="mt-1 text-sm text-muted">
         {connected
           ? "Live. New notifications arrive on their own."
-          : loading
-            ? "Loading…"
-            : "Reconnecting. Missed updates will appear here."}
+          : polling
+            ? "Checking for new notifications every 15 seconds."
+            : loading
+              ? "Loading…"
+              : "Reconnecting. Missed updates will appear here."}
       </p>
 
       {failure && (
