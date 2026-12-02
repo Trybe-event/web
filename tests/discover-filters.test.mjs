@@ -94,9 +94,9 @@ test("status and price filters", () => {
     pricing: "free",
     registration_state: "closed",
   };
-  const active = discoverFilters({ status: "active" });
-  assert.ok(matchesFilters(upcoming, active) && matchesFilters(live, active));
-  assert.ok(!matchesFilters(ended, active));
+  // The old "active" option is gone; a stale link with it shows every event.
+  assert.equal(discoverFilters({ status: "active" }).status, undefined);
+  assert.ok(matchesFilters(live, discoverFilters({ status: "ongoing" })));
   assert.ok(matchesFilters(ended, discoverFilters({ status: "ended" })));
   assert.ok(!matchesFilters(live, discoverFilters({ status: "upcoming" })));
   // No status chosen shows every event, ended ones included.
