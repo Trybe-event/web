@@ -54,12 +54,12 @@ const CHANGE_STYLE = {
   },
 } as const;
 
-// Info shows a figure's definition on hover, or on focus for keyboard and touch. The
-// tip is placed against the tile (its nearest positioned parent), not the icon, so it
-// spans the tile's width and never runs off a phone screen.
+// Info shows a figure's definition while its label line is hovered, or on focus for
+// keyboard and touch. The tip is placed against the tile (its nearest positioned
+// parent), not the icon, so it spans the tile's width and never runs off a phone.
 function Info({ label, text }: { label: string; text: string }) {
   return (
-    <span className="group inline-flex">
+    <span className="inline-flex">
       <span
         tabIndex={0}
         role="img"
@@ -101,7 +101,9 @@ export function Stat({
   const Icon = style.icon;
   return (
     <Card className="relative flex min-w-0 flex-col gap-1.5 p-4">
-      <p className="flex items-center justify-between gap-2 text-sm text-muted">
+      {/* The whole label line is the hover target, so a mouse need not land on the
+          small icon; touch and keyboard open the tip by focusing the icon. */}
+      <p className="group flex cursor-default items-center justify-between gap-2 text-sm text-muted">
         <span className="truncate">{label}</span>
         <Info label={label} text={info} />
       </p>
