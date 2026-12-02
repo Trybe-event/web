@@ -23,12 +23,21 @@ test("your own profile cannot block or report you", () => {
   assert.ok(!source.includes("Report this person"));
 });
 
-test("your own profile still deletes the account and edits it", () => {
+test("your own profile edits it, and its account screen deletes the account", () => {
   const menu = readFileSync(
     new URL("../components/attendee/profile-menu.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(source, /api\.DELETE\("\/me"(?:,|\))/, "delete account stays");
+  const account = readFileSync(
+    new URL("../components/attendee/account-actions.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(account, /api\.DELETE\("\/me"(?:,|\))/, "delete account stays");
+  assert.ok(!source.includes("api.DELETE"), "not on the profile page itself");
+  assert.ok(
+    menu.includes("/attendee/profile/account"),
+    "account screen linked",
+  );
   assert.ok(
     source.includes("<AttendeeProfileMenu />"),
     "profile mounts its settings menu",

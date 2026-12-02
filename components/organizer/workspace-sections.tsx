@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { SignedInDevices } from "@/components/organizer/signed-in-devices";
+import { SignedInDevices } from "@/components/auth/signed-in-devices";
 import {
   Alert,
   Button,

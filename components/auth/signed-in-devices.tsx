@@ -12,7 +12,7 @@ type Device = {
   revoke: () => Promise<unknown>;
 };
 
-// Lists the organizer's active Clerk sessions and signs out every other one. Clerk owns
+// Lists the account's active Clerk sessions and signs out every other one. Clerk owns
 // sessions, so nothing here touches the Trybe API.
 export function SignedInDevices() {
   const { user, isLoaded } = useUser();

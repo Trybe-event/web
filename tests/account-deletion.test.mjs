@@ -5,16 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 function deletionHarness(deleteAccount) {
-  const state = [
-    {
-      full_name: "Test Attendee",
-      role: "Engineer",
-      bio: "Builder",
-      skills: [],
-      interests: [],
-      links: [],
-    },
-  ];
+  const state = [];
   const requests = [];
   const navigations = [];
   let hookIndex = 0;
@@ -43,18 +34,10 @@ function deletionHarness(deleteAccount) {
       useRouter: () => ({ replace: (path) => navigations.push(path) }),
     },
     "@/components/ui": Object.fromEntries(
-      [
-        "Alert",
-        "Avatar",
-        "Badge",
-        "Button",
-        "ButtonLink",
-        "Card",
-        "Skeleton",
-        "Dialog",
-        "Field",
-        "Input",
-      ].map((name) => [name, name]),
+      ["Alert", "Button", "Card", "Dialog", "Field", "Input"].map((name) => [
+        name,
+        name,
+      ]),
     ),
     "@/lib/api/client": {
       api: {
@@ -65,16 +48,16 @@ function deletionHarness(deleteAccount) {
       },
       errorMessage: () => "Deletion failed. Try again.",
     },
-    "./labels": { LINK_LABELS: {}, VISIBILITY_LABELS: {} },
-    "@/components/attendee/profile-menu": {
-      AttendeeProfileMenu: "ProfileMenu",
-    },
     "@/components/auth/sign-out": { SignOut: "SignOut" },
-    "@/components/ui/portfolio-link": { PortfolioLink: "PortfolioLink" },
+    "@/components/auth/signed-in-devices": {
+      SignedInDevices: "SignedInDevices",
+    },
+    "lucide-react": { ChevronLeft: "ChevronLeft" },
+    "next/link": { default: "Link" },
   };
   const javascript = ts.transpileModule(
     readFileSync(
-      new URL("../app/attendee/profile/profile-home.tsx", import.meta.url),
+      new URL("../components/attendee/account-actions.tsx", import.meta.url),
       "utf8",
     ),
     {
@@ -106,7 +89,7 @@ function deletionHarness(deleteAccount) {
   }
   function render() {
     hookIndex = 0;
-    return nodes(loaded.exports.ProfileHome());
+    return nodes(loaded.exports.AccountActions());
   }
   function find(type, text) {
     const result = render().find(
@@ -122,17 +105,35 @@ function deletionHarness(deleteAccount) {
       .children({ id: "confirmation" })
       .props.onChange({ target: { value } });
   }
+  function begin() {
+    find("button", "Delete account").onClick();
+    find("Button", "Continue").onClick();
+  }
   function openReview() {
-    find("Button", "Delete account").onClick();
+    begin();
     enterPhrase("DELETE MY ACCOUNT");
     find("Button", "Review deletion").onClick();
   }
-  return { find, render, enterPhrase, openReview, requests, navigations };
+  return {
+    find,
+    render,
+    begin,
+    enterPhrase,
+    openReview,
+    requests,
+    navigations,
+  };
 }
 
-test("account deletion requires exact typing, review and acknowledgment", async () => {
+test("account deletion explains the loss first, then needs typing and acknowledgment", async () => {
   const harness = deletionHarness(async () => ({ response: { ok: true } }));
-  harness.find("Button", "Delete account").onClick();
+  harness.find("button", "Delete account").onClick();
+  assert.equal(harness.find("Dialog").title, "Delete your account?");
+  assert.ok(
+    !harness.render().some((node) => node.type === "Field"),
+    "no phrase field before the attendee chooses to continue",
+  );
+  harness.find("Button", "Continue").onClick();
   assert.equal(harness.find("Button", "Review deletion").disabled, true);
   harness.enterPhrase("delete my account");
   assert.equal(harness.find("Button", "Review deletion").disabled, true);
@@ -154,7 +155,7 @@ test("cancel and reopen erase previous consent", () => {
   harness.openReview();
   harness.find("input").onChange({ target: { checked: true } });
   harness.find("Button", "Cancel").onClick();
-  harness.find("Button", "Delete account").onClick();
+  harness.begin();
   assert.equal(
     harness.find("Field").children({ id: "confirmation" }).props.value,
     "",

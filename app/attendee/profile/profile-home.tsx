@@ -1,41 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Alert,
   Avatar,
   Badge,
-  Button,
   ButtonLink,
   Card,
   Skeleton,
-  Dialog,
-  Field,
-  Input,
 } from "@/components/ui";
 import { api, errorMessage, type Schemas } from "@/lib/api/client";
 
 import { LINK_LABELS, VISIBILITY_LABELS } from "./labels";
 import { AttendeeProfileMenu } from "@/components/attendee/profile-menu";
-import { SignOut } from "@/components/auth/sign-out";
 import { PortfolioLink } from "@/components/ui/portfolio-link";
 
 export function ProfileHome() {
   const router = useRouter();
   const [profile, setProfile] = useState<Schemas["OwnProfile"] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [deleteStep, setDeleteStep] = useState<"confirmation" | "review">(
-    "confirmation",
-  );
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
-  const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const deletionInProgress = useRef(false);
-  const confirmationMatches = deleteConfirmation === "DELETE MY ACCOUNT";
-
   useEffect(() => {
     api.GET("/me/profile").then(({ data, error, response }) => {
       if (data) setProfile(data);
@@ -44,35 +29,6 @@ export function ProfileHome() {
       else setFailure(errorMessage(error));
     });
   }, [router]);
-
-  async function handleDeleteConfirm() {
-    if (
-      deletionInProgress.current ||
-      deleteStep !== "review" ||
-      !confirmationMatches ||
-      !deleteAcknowledged
-    )
-      return;
-    deletionInProgress.current = true;
-    setIsDeleting(true);
-    setFailure(null);
-    try {
-      const { error, response } = await api.DELETE("/me", {
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) {
-        setFailure(errorMessage(error));
-        return;
-      }
-      setShowDeleteDialog(false);
-      router.replace("/attendee/sign-in");
-    } catch {
-      setFailure("We couldn't confirm account deletion. Please try again.");
-    } finally {
-      deletionInProgress.current = false;
-      setIsDeleting(false);
-    }
-  }
 
   return (
     <div className="attendee-profile-page">
@@ -149,124 +105,6 @@ export function ProfileHome() {
             </Card>
             <AttendeeProfileMenu />
           </div>
-          <section id="account-actions" className="attendee-account-actions">
-            <div>
-              <h2>Account actions</h2>
-              <p>
-                Sign out of this device, or permanently delete your account.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <SignOut />
-              <Button
-                variant="danger"
-                disabled={isDeleting}
-                onClick={() => {
-                  setDeleteStep("confirmation");
-                  setDeleteConfirmation("");
-                  setDeleteAcknowledged(false);
-                  setShowDeleteDialog(true);
-                }}
-              >
-                Delete account
-              </Button>
-            </div>
-          </section>
-          {showDeleteDialog && (
-            <Dialog
-              open={showDeleteDialog}
-              onClose={() => setShowDeleteDialog(false)}
-              title={
-                deleteStep === "confirmation"
-                  ? "Confirm account deletion"
-                  : "Final review"
-              }
-              description="This will permanently delete your account. This action cannot be undone. Your connections may already have copied or seen your data."
-              actions={
-                <>
-                  <Button
-                    variant="secondary"
-                    disabled={isDeleting}
-                    onClick={() => setShowDeleteDialog(false)}
-                  >
-                    Cancel
-                  </Button>
-                  {deleteStep === "confirmation" ? (
-                    <Button
-                      disabled={!confirmationMatches}
-                      onClick={() => setDeleteStep("review")}
-                    >
-                      Review deletion
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="secondary"
-                        disabled={isDeleting}
-                        onClick={() => {
-                          setDeleteAcknowledged(false);
-                          setDeleteStep("confirmation");
-                        }}
-                      >
-                        Go back
-                      </Button>
-                      <Button
-                        variant="danger"
-                        loading={isDeleting}
-                        disabled={
-                          !confirmationMatches ||
-                          !deleteAcknowledged ||
-                          isDeleting
-                        }
-                        onClick={handleDeleteConfirm}
-                      >
-                        Permanently delete my account
-                      </Button>
-                    </>
-                  )}
-                </>
-              }
-            >
-              {deleteStep === "confirmation" ? (
-                <Field
-                  label="Type DELETE MY ACCOUNT to continue"
-                  hint="Type the phrase exactly as shown. Nothing is deleted at this step."
-                >
-                  {(inputProps) => (
-                    <Input
-                      {...inputProps}
-                      value={deleteConfirmation}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(event) =>
-                        setDeleteConfirmation(event.target.value)
-                      }
-                    />
-                  )}
-                </Field>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  <p>
-                    Your profile and access to your connections and
-                    conversations will be removed. You cannot undo this action.
-                  </p>
-                  <label className="flex items-start gap-3 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0"
-                      checked={deleteAcknowledged}
-                      disabled={isDeleting}
-                      onChange={(event) =>
-                        setDeleteAcknowledged(event.target.checked)
-                      }
-                    />
-                    I understand that this permanently deletes my account.
-                  </label>
-                  {failure && <Alert>{failure}</Alert>}
-                </div>
-              )}
-            </Dialog>
-          )}
         </>
       )}
     </div>
