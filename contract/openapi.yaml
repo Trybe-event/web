@@ -1106,6 +1106,22 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/MyEvent" } }
 
+  /me/activity:
+    get:
+      tags: [registration]
+      operationId: getMyActivity
+      summary: The attendee's own activity across their events
+      description: >-
+        Only the caller's own memberships, connections and messages: counts, never anyone
+        else's names or message contents. Events are published or ended ones the attendee
+        is admitted to or left, newest start first.
+      x-account: attendee
+      x-milestone: V2-2
+      responses:
+        "200":
+          description: Activity across events
+          content: { application/json: { schema: { $ref: "#/components/schemas/MyActivity" } } }
+
   # ------------------------------------------------------------------ discovery
   /events/{eventId}/attendees:
     parameters: [{ $ref: "#/components/parameters/EventId" }]
@@ -2090,6 +2106,46 @@ components:
             one_event: { type: integer }
             two_events: { type: integer }
             three_plus_events: { type: integer, description: Three or more events }
+    MyActivity:
+      type: object
+      required: [totals, events, generated_at]
+      properties:
+        generated_at: { type: string, format: date-time }
+        totals:
+          type: object
+          description: Across every event
+          required: [connections, conversations, messages_sent, last_30_days]
+          properties:
+            connections: { type: integer, description: Current connections }
+            conversations: { type: integer, description: Conversations with at least one message }
+            messages_sent: { type: integer, description: Messages the attendee sent }
+            last_30_days:
+              type: object
+              description: How many of those connections and conversations began in the last 30 days
+              required: [connections, conversations]
+              properties:
+                connections: { type: integer }
+                conversations: { type: integer }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, name, slug, status, starts_at, ends_at, checkin_enabled, membership_status, joined_at, checked_in, saved_sessions, connections, conversations, messages_sent]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              slug: { type: [string, "null"] }
+              status: { type: string, enum: [published, ended] }
+              starts_at: { type: [string, "null"], format: date-time }
+              ends_at: { type: [string, "null"], format: date-time }
+              checkin_enabled: { type: boolean }
+              membership_status: { type: string, enum: [active, left] }
+              joined_at: { type: string, format: date-time }
+              checked_in: { type: boolean, description: Checked in on at least one day }
+              saved_sessions: { type: integer, description: Sessions saved to My agenda }
+              connections: { type: integer, description: Current connections made at this event }
+              conversations: { type: integer, description: Conversations with those connections that have at least one message }
+              messages_sent: { type: integer, description: Messages the attendee sent in those conversations }
     EventAnalytics:
       type: object
       required: [range, activity, previous, funnel, registrations, checkin, sessions, networking, engagement, questions, generated_at]

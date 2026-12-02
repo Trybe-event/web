@@ -1,7 +1,14 @@
-import { TriangleAlert } from "lucide-react";
+import {
+  CircleHelp,
+  Minus,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui";
+import type { Change } from "@/lib/event-analytics";
 
 // Charts for the analytics page. Each answers one question, every number is written
 // next to its mark in text colours, and marks carry hover titles, so nothing depends
@@ -29,32 +36,98 @@ export function Section({
   );
 }
 
+const CHANGE_STYLE = {
+  up: {
+    icon: TrendingUp,
+    color: "var(--success)",
+    background: "var(--success-surface)",
+  },
+  down: {
+    icon: TrendingDown,
+    color: "var(--danger)",
+    background: "var(--danger-surface)",
+  },
+  flat: {
+    icon: Minus,
+    color: "var(--muted)",
+    background: "var(--chart-track)",
+  },
+} as const;
+
+// Info shows a figure's definition while its label line is hovered, or on focus for
+// keyboard and touch. The tip is placed against the tile (its nearest positioned
+// parent), not the icon, so it spans the tile's width and never runs off a phone.
+function Info({ label, text }: { label: string; text: string }) {
+  return (
+    <span className="inline-flex">
+      <span
+        tabIndex={0}
+        role="img"
+        aria-label={`${label}: ${text}`}
+        className="inline-flex rounded-full text-muted outline-none focus-visible:ring-2"
+      >
+        <CircleHelp size={14} aria-hidden="true" />
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute inset-x-2 top-9 z-10 hidden rounded-md border border-line bg-surface p-2 text-xs text-ink shadow-sm group-hover:block group-focus-within:block"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+// Stat is one headline figure: its label and definition, the value, a change note
+// below and, for shares such as "checked in of admitted", a progress bar.
 export function Stat({
   label,
+  info,
   value,
-  caption,
+  of,
+  change,
   meter,
 }: {
   label: string;
+  info: string;
   value: string;
-  caption: string;
-  // A share from 0 to 1 drawn as a bar under the value, such as places filled.
+  // The whole the value is part of, shown small after it: "1 / 2".
+  of?: string;
+  change: Change;
+  // A share from 0 to 1 drawn as a bar under the note.
   meter?: number;
 }) {
+  const style = CHANGE_STYLE[change.direction];
+  const Icon = style.icon;
   return (
-    <Card className="min-w-0 space-y-1 p-4">
-      <p className="text-sm text-muted">{label}</p>
+    <Card className="relative flex min-w-0 flex-col gap-1.5 p-4">
+      {/* The whole label line is the hover target, so a mouse need not land on the
+          small icon; touch and keyboard open the tip by focusing the icon. */}
+      <p className="group flex cursor-default items-center justify-between gap-2 text-sm text-muted">
+        <span className="truncate">{label}</span>
+        <Info label={label} text={info} />
+      </p>
       <p className="text-2xl font-bold tabular-nums tracking-tight sm:text-3xl">
         {value}
+        {of && (
+          <span className="text-base font-medium text-muted"> / {of}</span>
+        )}
       </p>
+      <span
+        className="inline-flex max-w-full items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-xs font-medium"
+        style={{ color: style.color, background: style.background }}
+      >
+        <Icon size={13} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">{change.text}</span>
+      </span>
       {meter != null && (
         <div
           aria-hidden="true"
-          className="my-1.5 h-2 rounded"
+          className="mt-1 h-1.5 rounded"
           style={{ background: "var(--chart-track)" }}
         >
           <div
-            className="h-2 rounded"
+            className="h-1.5 rounded"
             style={{
               width: `${Math.min(100, Math.max(meter > 0 ? 2 : 0, meter * 100))}%`,
               background: "var(--chart-bar)",
@@ -62,7 +135,6 @@ export function Stat({
           />
         </div>
       )}
-      <p className="text-xs text-muted">{caption}</p>
     </Card>
   );
 }

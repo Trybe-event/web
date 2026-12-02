@@ -10,6 +10,7 @@ import {
   analyticsCsv,
   busiestHour,
   clockLabel,
+  eventChanges,
   hoursFor,
   journey,
   percent,
@@ -89,6 +90,22 @@ export function EventAnalyticsView({
     a.checkin.enabled && a.checkin.checked_in > 0
       ? a.checkin.checked_in
       : admitted;
+  const change = eventChanges({
+    range: a.range,
+    activity: a.activity,
+    previous: a.previous,
+    byDay: a.registrations.by_day,
+    today: todayIn(timezone),
+    registered: a.registrations.total,
+    admitted,
+    capacity,
+    checkedIn: a.checkin.checked_in,
+    notCheckedIn: a.checkin.not_checked_in,
+    questionsAsked: a.engagement.questions_asked,
+    questionsAnswered: a.engagement.questions_answered,
+    connections: a.networking.connections,
+    people: cameOrAdmitted,
+  });
 
   function download() {
     const blob = new Blob([analyticsCsv(a, eventName)], {
@@ -146,48 +163,49 @@ export function EventAnalyticsView({
       >
         <Stat
           label="Registered"
+          info="Everyone who registered, whatever their status"
           value={n(a.registrations.total)}
-          caption={
-            period
-              ? `${n(a.activity.registrations)} in ${period}${a.previous ? `, ${n(a.previous.registrations)} in the ${a.range === "7d" ? 7 : 30} days before` : ""}`
-              : "Everyone who registered, whatever their status"
-          }
+          change={change.registered}
         />
         {capacity ? (
           <Stat
             label="Places filled"
-            value={`${n(admitted)} / ${n(capacity)}`}
+            info="Places taken by admitted people"
+            value={n(admitted)}
+            of={n(capacity)}
+            change={change.admitted}
             meter={admitted / capacity}
-            caption={`${Math.round((admitted / capacity) * 100)}% of places taken by admitted people`}
           />
         ) : (
           <Stat
             label="Admitted"
+            info="Registered and let in (no capacity set)"
             value={n(admitted)}
-            caption="Registered and let in (no capacity set)"
+            change={change.admitted}
           />
         )}
         {a.checkin.enabled ? (
           <Stat
             label="Showed up"
+            info="Admitted people checked in at least once"
             value={percent(a.checkin.rate)}
-            caption={`${n(a.checkin.checked_in)} of ${n(a.checkin.admitted)} admitted checked in`}
+            change={change.showedUp}
+            meter={a.checkin.rate ?? undefined}
           />
         ) : (
           <Stat
             label="Questions answered"
-            value={`${a.engagement.questions_answered} of ${a.engagement.questions_asked}`}
-            caption="Questions from attendees you answered"
+            info="Questions from attendees you answered"
+            value={n(a.engagement.questions_answered)}
+            of={n(a.engagement.questions_asked)}
+            change={change.questions}
           />
         )}
         <Stat
           label="Connections made"
+          info={`Connections made at this event. Per person: over people ${a.checkin.enabled && a.checkin.checked_in > 0 ? "who came" : "admitted"}`}
           value={n(a.networking.connections)}
-          caption={
-            cameOrAdmitted
-              ? `${(a.networking.connections / cameOrAdmitted).toFixed(1)} per attendee ${a.checkin.enabled && a.checkin.checked_in > 0 ? "who came" : "admitted"}`
-              : "People who connected at this event"
-          }
+          change={change.connections}
         />
       </section>
 

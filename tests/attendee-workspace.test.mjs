@@ -107,6 +107,7 @@ test("attendee areas map to one shared navigation section, including nested inbo
   );
   assert.equal(navigation.attendeeSection("/events/abc123/program"), "events");
   assert.equal(navigation.attendeeSection("/attendee/discover"), "discover");
+  assert.equal(navigation.attendeeSection("/attendee/activity"), "activity");
 });
 
 test("desktop and mobile expose Discover, My events, Network and Profile without an organizer role switch", () => {
