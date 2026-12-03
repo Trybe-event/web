@@ -62,9 +62,11 @@ export function TwoStepCheck({ mode }: { mode: "challenge" | "setup" }) {
             {...props}
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
             value={code}
-            onChange={(e) => setCode(e.target.value.trim())}
+            // Apps show codes as "123 456": keep the digits of a pasted code.
+            onChange={(e) =>
+              setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+            }
           />
         )}
       </Field>
