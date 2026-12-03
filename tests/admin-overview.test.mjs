@@ -45,3 +45,15 @@ test("an administrator without two-step verification gets the setup screen", asy
     "only a verified session counts as allowed",
   );
 });
+
+test("two-step setup uses Clerk's functions, not Clerk's UI bundle", async () => {
+  const { readFileSync } = await import("node:fs");
+  const setup = readFileSync(
+    new URL("../components/admin/two-step-setup.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(setup, /user\.createTOTP\(\)/);
+  assert.match(setup, /user\.verifyTOTP\(\{ code \}\)/);
+  // The site loads Clerk with prefetchUI off, so prebuilt components would not render.
+  assert.ok(!setup.includes("<UserProfile"));
+});
