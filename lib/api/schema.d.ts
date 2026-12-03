@@ -1125,6 +1125,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/two-step/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new authenticator key for this administrator
+         * @description Only while a Trybe operator's 15-minute setup window is open (cmd/admin -enroll) and no authenticator is confirmed. The key is shown once and stored encrypted.
+         */
+        post: operations["startAdminTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/two-step/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn on the new authenticator with its first code
+         * @description Also verifies this session. Five wrong codes lock the check for 15 minutes.
+         */
+        post: operations["confirmAdminTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/two-step/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify this session with an authenticator code
+         * @description A code is accepted once. The session stays verified for 12 hours. Five wrong codes lock the check for 15 minutes.
+         */
+        post: operations["verifyAdminTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports": {
         parameters: {
             query?: never;
@@ -1448,6 +1508,11 @@ export interface components {
             created_at: string;
             /** @description Present for organizers only */
             business?: components["schemas"]["OrganizerBusiness"];
+            /**
+             * @description Administrators only. verified: this session passed the authenticator check. challenge: enter a code. setup: add an authenticator (only while an operator's setup window is open). unavailable: the server has no two-step key.
+             * @enum {string}
+             */
+            admin_two_step?: "verified" | "challenge" | "setup" | "unavailable";
         };
         OrganizerBusiness: {
             /** @description Public on the organizer's event pages */
@@ -4154,6 +4219,88 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverview"];
                 };
             };
+        };
+    };
+    startAdminTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key and its otpauth URI for a QR code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Base32 */
+                        secret: string;
+                        uri: string;
+                    };
+                };
+            };
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    confirmAdminTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Authenticator on and session verified */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    verifyAdminTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Session verified */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listReports: {

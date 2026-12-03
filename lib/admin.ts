@@ -4,14 +4,26 @@ import { notFound, redirect } from "next/navigation";
 import { serverApi } from "./api/server";
 import { getSession } from "./session";
 
-// Pages also call this before fetching: layouts can render in parallel with them.
-export async function requireAdministrator(): Promise<boolean> {
+// administratorState gates the admin area: anyone signed in who is not an
+// administrator gets "not found"; an administrator whose session has not passed
+// Trybe's authenticator check is asked for a code, or to add an authenticator, first
+// (the API refuses them too).
+export async function administratorState(): Promise<
+  "allowed" | "challenge" | "setup" | "unavailable"
+> {
   const session = await getSession();
   if (session.kind === "signed-out" || session.kind === "unconfigured")
     redirect("/admin/sign-in");
-  if (session.kind === "unavailable") return false;
+  if (session.kind === "unavailable") return "unavailable";
   if (session.kind !== "bound" || session.account.type !== "admin") notFound();
-  return true;
+  const step = session.account.admin_two_step;
+  if (step === "verified") return "allowed";
+  return step === "challenge" || step === "setup" ? step : "unavailable";
+}
+
+// Pages also call this before fetching: layouts can render in parallel with them.
+export async function requireAdministrator(): Promise<boolean> {
+  return (await administratorState()) === "allowed";
 }
 
 export async function loadReports(cursor?: string) {
