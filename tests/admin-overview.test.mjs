@@ -30,3 +30,18 @@ test("each figure says what happened this month against the month before", () =>
     text: "+3 this month",
   });
 });
+
+test("an administrator without two-step verification gets the setup screen", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (path) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const layout = read("app/admin/(workspace)/layout.tsx");
+  assert.match(layout, /state === "two-step"[\s\S]*<TwoStepSetup \/>/);
+  const gate = read("lib/admin.ts");
+  assert.match(gate, /two_step_verified \? "allowed" : "two-step"/);
+  assert.match(
+    gate,
+    /=== "allowed"/,
+    "only a verified session counts as allowed",
+  );
+});

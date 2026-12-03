@@ -8,7 +8,10 @@ const require = createRequire(import.meta.url);
 const reportId = "11111111-1111-4111-8111-111111111111";
 
 function harness({
-  session = { kind: "bound", account: { type: "admin" } },
+  session = {
+    kind: "bound",
+    account: { type: "admin", two_step_verified: true },
+  },
   status = 200,
   fails = false,
 } = {}) {
@@ -132,4 +135,15 @@ test("moderation requires a supported action and a nonblank bounded reason", () 
     false,
   );
   assert.match(REPORT_ACTIONS.warn.consequence, /does not send/);
+});
+
+test("an administrator without two-step verification is not let into the console", async () => {
+  const access = harness({
+    session: {
+      kind: "bound",
+      account: { type: "admin", two_step_verified: false },
+    },
+  });
+  assert.equal((await access.loadReports()).kind, "unavailable");
+  assert.equal(access.calls.length, 0, "no admin data is requested");
 });

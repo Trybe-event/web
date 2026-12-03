@@ -1448,6 +1448,8 @@ export interface components {
             created_at: string;
             /** @description Present for organizers only */
             business?: components["schemas"]["OrganizerBusiness"];
+            /** @description Administrators only: whether this session used a second factor, which the admin console requires */
+            two_step_verified?: boolean;
         };
         OrganizerBusiness: {
             /** @description Public on the organizer's event pages */

@@ -1705,6 +1705,7 @@ components:
         organization: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
         business: { $ref: "#/components/schemas/OrganizerBusiness", description: Present for organizers only }
+        two_step_verified: { type: boolean, description: "Administrators only: whether this session used a second factor, which the admin console requires" }
     OrganizerBusiness:
       type: object
       required: [support_email, support_phone, website, city, country_code, timezone, about, notify_event_updates, notify_event_summaries]
