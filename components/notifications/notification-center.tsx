@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, MailWarning, X } from "lucide-react";
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  MailWarning,
+  Settings,
+  X,
+} from "lucide-react";
 
 import {
   Alert,
@@ -182,7 +189,7 @@ export function NotificationCenter({
     <div
       className={
         panel
-          ? "flex max-h-[min(72vh,560px)] flex-col"
+          ? "flex max-h-[min(72vh,440px)] flex-col"
           : "mx-auto w-full max-w-2xl px-4 py-8"
       }
     >
@@ -204,27 +211,46 @@ export function NotificationCenter({
             {unread > 0 && <UnreadBadge unread={unread} />}
           </h1>
         )}
-        <div className="flex gap-2">
-          {workspace === "attendee" && (
-            <ButtonLink
-              href="/attendee/notifications/preferences"
-              variant="secondary"
-              size="sm"
-              onClick={onNavigate}
-            >
-              Preferences
-            </ButtonLink>
-          )}
-          {unread > 0 && (
+        <div className="flex items-center gap-2">
+          {unread > 0 ? (
             <Button
               size="sm"
+              variant={panel ? "ghost" : "primary"}
               onClick={async () => {
                 if (await markAllRead()) toast("All caught up.");
               }}
             >
-              Mark all read
+              <CheckCheck size={15} aria-hidden="true" /> Mark all read
             </Button>
+          ) : (
+            panel &&
+            !loading &&
+            items.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted">
+                <CheckCheck size={14} aria-hidden="true" /> All read
+              </span>
+            )
           )}
+          {workspace === "attendee" &&
+            (panel ? (
+              <Link
+                href="/attendee/notifications/preferences"
+                onClick={onNavigate}
+                aria-label="Notification preferences"
+                title="Notification preferences"
+                className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink"
+              >
+                <Settings size={16} aria-hidden="true" />
+              </Link>
+            ) : (
+              <ButtonLink
+                href="/attendee/notifications/preferences"
+                variant="secondary"
+                size="sm"
+              >
+                Preferences
+              </ButtonLink>
+            ))}
         </div>
       </div>
       <p className={panel ? "sr-only" : "mt-1 text-sm text-muted"}>
@@ -299,7 +325,7 @@ export function NotificationCenter({
                   event.preventDefault();
                   open(n, notificationHref(n, slugByEventId));
                 }}
-                className="mt-1 block text-sm font-semibold"
+                className={`mt-1 block text-sm ${n.read ? "font-normal text-muted" : "font-semibold"}`}
               >
                 {n.text}
               </Link>

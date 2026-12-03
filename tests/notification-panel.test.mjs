@@ -27,3 +27,25 @@ test("the panel list scrolls on its own and closes before navigating", () => {
   assert.match(center, /overflow-y-auto overscroll-contain/);
   assert.match(center, /onNavigate\?\.\(\);\s*router\.push\(href\)/);
 });
+
+test("the panel shows four or five and scrolls, with read items faint", () => {
+  const center = read("components/notifications/notification-center.tsx");
+  assert.match(
+    center,
+    /max-h-\[min\(72vh,440px\)\]/,
+    "the panel stops at about five items",
+  );
+  assert.match(center, /n\.read \? "font-normal text-muted" : "font-semibold"/);
+  assert.match(center, /Mark all read/);
+  assert.match(
+    center,
+    /All read/,
+    "the panel says when nothing is left unread",
+  );
+});
+
+test("chart hover areas cannot widen the page and change notes wrap", () => {
+  const charts = read("components/organizer/analytics-charts.tsx");
+  assert.match(charts, /relative overflow-x-clip/);
+  assert.ok(!charts.includes('className="truncate">{change.text}'));
+});
