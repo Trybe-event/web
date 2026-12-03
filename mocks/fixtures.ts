@@ -71,8 +71,3 @@ export const MOCK_MY_EVENTS: MyEvent[] = [
 export const MOCK_PUBLIC_EVENTS: PublicEvent[] = MOCK_MY_EVENTS.map(
   (item) => item.event,
 );
-
-export const toEventOptions = (items: MyEvent[]) =>
-  items
-    .filter((item) => item.membership.status === "active" && item.event.slug)
-    .map((item) => ({ slug: item.event.slug, name: item.event.name }));

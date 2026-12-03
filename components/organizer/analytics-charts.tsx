@@ -114,11 +114,11 @@ export function Stat({
         )}
       </p>
       <span
-        className="inline-flex max-w-full items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-xs font-medium"
+        className="inline-flex max-w-full items-start gap-1 self-start rounded-md px-1.5 py-0.5 text-xs leading-snug font-medium"
         style={{ color: style.color, background: style.background }}
       >
         <Icon size={13} aria-hidden="true" className="shrink-0" />
-        <span className="truncate">{change.text}</span>
+        <span>{change.text}</span>
       </span>
       {meter != null && (
         <div
@@ -262,7 +262,9 @@ export function Line({
   const h = highlight ? points[highlight.index] : undefined;
   return (
     <figure className="space-y-2">
-      <div className="relative" style={{ height }}>
+      {/* overflow-x-clip: each point's hover area is centred on it, so the last one
+          would otherwise stick out and widen the page. */}
+      <div className="relative overflow-x-clip" style={{ height }}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"

@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, MailWarning, X } from "lucide-react";
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  MailWarning,
+  Settings,
+  X,
+} from "lucide-react";
 
 import {
   Alert,
@@ -69,28 +76,17 @@ function broadcastUnread(unread: number) {
     );
 }
 
-// NotificationCenter lists notifications. As a page it has room for a status line;
-// inside the bell's dropdown (panel) it is compact, scrolls on its own and calls
-// onNavigate when the reader leaves, so the dropdown closes.
+// NotificationCenter is the list inside the bell's dropdown panel: compact, scrolling
+// on its own, and calling onNavigate when the reader leaves so the panel closes.
 export function NotificationCenter({
   workspace = "attendee",
-  panel = false,
   onNavigate,
 }: {
   workspace?: Workspace;
-  panel?: boolean;
   onNavigate?: () => void;
 }) {
-  const {
-    items,
-    unread,
-    connected,
-    polling,
-    failure,
-    loading,
-    markRead,
-    markAllRead,
-  } = useNotificationStream();
+  const { items, unread, failure, loading, markRead, markAllRead } =
+    useNotificationStream();
   const [actingId, setActingId] = useState<string | null>(null);
   const pendingAction = useRef(false);
   const [handledRequests, setHandledRequests] = useState<Set<string>>(
@@ -179,77 +175,52 @@ export function NotificationCenter({
   }
 
   return (
-    <div
-      className={
-        panel
-          ? "flex max-h-[min(72vh,560px)] flex-col"
-          : "mx-auto w-full max-w-2xl px-4 py-8"
-      }
-    >
-      <div
-        className={
-          panel
-            ? "flex items-center justify-between gap-3 border-b border-line px-4 py-3"
-            : "flex flex-wrap items-center justify-between gap-3"
-        }
-      >
-        {panel ? (
-          <h2 className="text-base font-bold">
-            Notifications
-            {unread > 0 && <UnreadBadge unread={unread} />}
-          </h2>
-        ) : (
-          <h1 className="text-2xl font-bold">
-            Notifications
-            {unread > 0 && <UnreadBadge unread={unread} />}
-          </h1>
-        )}
-        <div className="flex gap-2">
-          {workspace === "attendee" && (
-            <ButtonLink
-              href="/attendee/notifications/preferences"
-              variant="secondary"
-              size="sm"
-              onClick={onNavigate}
-            >
-              Preferences
-            </ButtonLink>
-          )}
-          {unread > 0 && (
+    <div className="flex max-h-[min(72vh,440px)] flex-col">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <h2 className="text-base font-bold">
+          Notifications
+          {unread > 0 && <UnreadBadge unread={unread} />}
+        </h2>
+        <div className="flex items-center gap-2">
+          {unread > 0 ? (
             <Button
               size="sm"
+              variant="ghost"
               onClick={async () => {
                 if (await markAllRead()) toast("All caught up.");
               }}
             >
-              Mark all read
+              <CheckCheck size={15} aria-hidden="true" /> Mark all read
             </Button>
+          ) : (
+            !loading &&
+            items.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted">
+                <CheckCheck size={14} aria-hidden="true" /> All read
+              </span>
+            )
+          )}
+          {workspace === "attendee" && (
+            <Link
+              href="/attendee/notifications/preferences"
+              onClick={onNavigate}
+              aria-label="Notification preferences"
+              title="Notification preferences"
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:text-ink"
+            >
+              <Settings size={16} aria-hidden="true" />
+            </Link>
           )}
         </div>
       </div>
-      <p className={panel ? "sr-only" : "mt-1 text-sm text-muted"}>
-        {connected
-          ? "Live. New notifications arrive on their own."
-          : polling
-            ? "Checking for new notifications every 15 seconds."
-            : loading
-              ? "Loading…"
-              : "Reconnecting. Missed updates will appear here."}
-      </p>
 
       {failure && (
-        <div className={panel ? "px-4 pt-3" : "mt-4"}>
+        <div className="px-4 pt-3">
           <Alert>{failure}</Alert>
         </div>
       )}
 
-      <div
-        className={
-          panel
-            ? "flex flex-col gap-2 overflow-y-auto overscroll-contain p-3"
-            : "mt-6 flex flex-col gap-3"
-        }
-      >
+      <div className="flex flex-col gap-2 overflow-y-auto overscroll-contain p-3">
         {loading && items.length === 0 && (
           <>
             <Skeleton className="h-20" />
@@ -264,7 +235,7 @@ export function NotificationCenter({
         {items.map((n) => (
           <article
             key={n.id}
-            className={`flex items-start gap-3 rounded-xl border bg-surface ${panel ? "p-3" : "p-4"} ${n.read ? "border-line" : "border-lime"}`}
+            className={`flex items-start gap-3 rounded-xl border bg-surface p-3 ${n.read ? "border-line" : "border-lime"}`}
           >
             {"actor" in n && n.actor?.full_name ? (
               <Avatar name={n.actor.full_name} size={36} />
@@ -299,7 +270,7 @@ export function NotificationCenter({
                   event.preventDefault();
                   open(n, notificationHref(n, slugByEventId));
                 }}
-                className="mt-1 block text-sm font-semibold"
+                className={`mt-1 block text-sm ${n.read ? "font-normal text-muted" : "font-semibold"}`}
               >
                 {n.text}
               </Link>

@@ -10,7 +10,7 @@ import {
   replaceUnread,
   type Notification,
 } from "@/lib/notifications/stream-merge";
-import { streamWhileVisible } from "@/lib/visible-stream";
+import { subscribeLive } from "@/lib/live-events";
 
 type Held = { items: Notification[]; unread: number };
 const emptyHeld: Held = { items: [], unread: 0 };
@@ -28,9 +28,6 @@ const emptyHeld: Held = { items: [], unread: 0 };
  */
 export function useNotificationStream() {
   const [held, setHeld] = useState<Held>(emptyHeld);
-  const [connected, setConnected] = useState(false);
-  // True while the stream cannot connect and the list is fetched on a timer instead.
-  const [polling, setPolling] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Starts true: the effect body must not call setState synchronously.
   const [loading, setLoading] = useState(true);
@@ -94,46 +91,21 @@ export function useNotificationStream() {
         }
       });
 
-    const stop = streamWhileVisible(
-      "/api/notifications/stream",
-      (source, resumed) => {
-        // A stream reopened after the tab was hidden missed what came in between.
-        let missed = resumed;
-        source.onmessage = (event) => {
-          try {
-            apply(JSON.parse(event.data) as Notification);
-            setFailure(null);
-          } catch {
-            setFailure("A notification could not be read.");
-          }
-        };
-        source.onopen = () => {
-          setConnected(true);
-          setPolling(false);
-          // The browser reconnected on its own (Last-Event-ID resume), or the tab
-          // came back. Recover anything missed while there was no connection.
-          if (missed) {
-            missed = false;
-            void load();
-          }
-        };
-        source.onerror = () => {
-          // Don't close or retry manually: EventSource reconnects with
-          // Last-Event-ID by itself. Track the gap and surface the state.
-          if (source.readyState !== EventSource.OPEN) {
-            setConnected(false);
-            missed = true;
-          }
-        };
+    const unsubscribe = subscribeLive({
+      message: (data) => {
+        try {
+          apply(JSON.parse(data) as Notification);
+          setFailure(null);
+        } catch {
+          setFailure("A notification could not be read.");
+        }
       },
-      () => {
-        setPolling(true);
-        void load();
-      },
-    );
+      // The stream reopened after a gap: recover anything missed.
+      resync: () => void load(),
+    });
     return () => {
       disposed = true;
-      stop();
+      unsubscribe();
     };
   }, [apply, load]);
 
@@ -173,8 +145,6 @@ export function useNotificationStream() {
 
   return {
     ...held,
-    connected,
-    polling,
     failure,
     loading,
     markRead,

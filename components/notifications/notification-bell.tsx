@@ -5,25 +5,16 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/lib/api/client";
-import {
-  bellLabel,
-  NOTIFICATIONS_PATH,
-  type Workspace,
-} from "@/lib/notifications/links";
-import { streamWhileVisible } from "@/lib/visible-stream";
+import { subscribeLive } from "@/lib/live-events";
+import { bellLabel, type Workspace } from "@/lib/notifications/links";
 
 import { NotificationCenter } from "./notification-center";
 import { NOTIFICATIONS_EVENT } from "./use-notification-stream";
 
-// MSW answers fetch, not EventSource, so mock mode falls back to polling.
-const mockMode = process.env.NEXT_PUBLIC_API_MOCKS === "1";
-
 /**
- * The header bell with the unread count. It listens to the notification stream, so a
- * new notification shows at once without polling; each event triggers one refetch of
- * the count, which keeps the number right even if a frame is missed. On the
- * notifications page that page already holds the stream and broadcasts its count, so
- * the bell follows it instead of opening a second connection.
+ * The header bell with the unread count. The count is fetched once, then again only
+ * when the server pushes an event (or the shared stream reopens after a gap), and when
+ * the panel reports a change, such as marking read. Nothing polls.
  */
 export function NotificationBell({
   workspace,
@@ -33,8 +24,6 @@ export function NotificationBell({
   className?: string;
 }) {
   const pathname = usePathname();
-  const href = NOTIFICATIONS_PATH[workspace];
-  const onCenter = pathname.startsWith(href);
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -49,34 +38,22 @@ export function NotificationBell({
         // Keep the last count; the next event or reconnect corrects it.
       }
     };
-    const fromCenter = (event: Event) => {
+    const fromPanel = (event: Event) => {
       const detail = (event as CustomEvent<{ unread: number }>).detail;
       if (detail && typeof detail.unread === "number") setUnread(detail.unread);
     };
-    window.addEventListener(NOTIFICATIONS_EVENT, fromCenter);
+    window.addEventListener(NOTIFICATIONS_EVENT, fromPanel);
     void refresh();
-
-    let stop: (() => void) | undefined;
-    let poll: ReturnType<typeof setInterval> | undefined;
-    if (mockMode) poll = setInterval(() => void refresh(), 20_000);
-    else if (!onCenter)
-      stop = streamWhileVisible(
-        "/api/notifications/stream",
-        (source) => {
-          source.onmessage = () => void refresh();
-          // Every (re)open refetches the count, so nothing missed while the stream
-          // was closed or dropped is lost.
-          source.onopen = () => void refresh();
-        },
-        () => void refresh(),
-      );
+    const unsubscribe = subscribeLive({
+      message: () => void refresh(),
+      resync: () => void refresh(),
+    });
     return () => {
       active = false;
-      window.removeEventListener(NOTIFICATIONS_EVENT, fromCenter);
-      stop?.();
-      if (poll) clearInterval(poll);
+      window.removeEventListener(NOTIFICATIONS_EVENT, fromPanel);
+      unsubscribe();
     };
-  }, [onCenter]);
+  }, []);
 
   // The bell opens a dropdown panel (a native popover: outside clicks and Escape close
   // it) placed under the bell. It holds the full list only while open, and closes when
@@ -139,7 +116,7 @@ export function NotificationBell({
         onToggle={(event) => setOpen(event.newState === "open")}
       >
         {open && (
-          <NotificationCenter workspace={workspace} panel onNavigate={close} />
+          <NotificationCenter workspace={workspace} onNavigate={close} />
         )}
       </div>
     </>

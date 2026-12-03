@@ -7,12 +7,6 @@ import type { components } from "@/lib/api/schema";
 
 export type Notification = components["schemas"]["Notification"];
 
-export type NotificationPage = {
-  items: Notification[];
-  unread: number;
-  next_cursor: string | null;
-};
-
 // Newest first, matching the list endpoint's contract. Ties break on id so
 // order stays stable across rebuilds.
 export function byNewestFirst(a: Notification, b: Notification): number {

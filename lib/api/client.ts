@@ -7,7 +7,6 @@ import type { components, paths } from "./schema";
 export const api = createClient<paths>({ baseUrl: "/api" });
 
 export type Schemas = components["schemas"];
-export type ApiError = Schemas["Error"];
 
 // fieldErrors turns an API validation error into react-hook-form friendly messages.
 export function fieldErrors(error: unknown): Record<string, string> {

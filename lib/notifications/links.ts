@@ -4,13 +4,6 @@ type Notification = components["schemas"]["Notification"];
 
 export type Workspace = "attendee" | "organizer" | "admin";
 
-// Each workspace's notifications page, where the bell points.
-export const NOTIFICATIONS_PATH: Record<Workspace, string> = {
-  attendee: "/attendee/notifications",
-  organizer: "/organizer/notifications",
-  admin: "/admin/notifications",
-};
-
 // Where a notification takes its reader. Attendee event notifications need the event's
 // code, which the caller looks up from the attendee's own events; without it they open
 // the events list instead of guessing a link. Organizer ones open the event's page in

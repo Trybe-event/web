@@ -1,0 +1,54 @@
+import { streamWhileVisible } from "./visible-stream";
+
+// One notification stream per tab, shared by every live part of the page (the bell,
+// the notification panel, the inbox and its badge), so the server holds one
+// connection per open tab and the page never polls. The stream opens with the first
+// subscriber and closes with the last.
+
+export type LiveListener = {
+  // A pushed event's JSON payload.
+  message?: (data: string) => void;
+  // The stream (re)opened after a gap; fetch what may have been missed.
+  resync?: () => void;
+  // Whether the stream is connected, for a status line.
+  connected?: (open: boolean) => void;
+};
+
+const listeners = new Set<LiveListener>();
+let stop: (() => void) | undefined;
+
+function each(call: (listener: LiveListener) => void) {
+  for (const listener of listeners) call(listener);
+}
+
+export function subscribeLive(listener: LiveListener): () => void {
+  listeners.add(listener);
+  if (!stop)
+    stop = streamWhileVisible(
+      "/api/notifications/stream",
+      (source, resumed) => {
+        let missed = resumed;
+        source.onmessage = (event) => each((l) => l.message?.(event.data));
+        source.onopen = () => {
+          each((l) => l.connected?.(true));
+          if (missed) {
+            missed = false;
+            each((l) => l.resync?.());
+          }
+        };
+        source.onerror = () => {
+          if (source.readyState !== EventSource.OPEN) {
+            missed = true;
+            each((l) => l.connected?.(false));
+          }
+        };
+      },
+    );
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      stop?.();
+      stop = undefined;
+    }
+  };
+}
