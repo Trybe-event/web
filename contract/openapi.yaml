@@ -1376,7 +1376,7 @@ paths:
       responses:
         "204": { description: Authenticator on and session verified }
         "409": { $ref: "#/components/responses/Error" }
-        "422": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /admin/two-step/verify:
@@ -1400,7 +1400,7 @@ paths:
       responses:
         "204": { description: Session verified }
         "409": { $ref: "#/components/responses/Error" }
-        "422": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /admin/reports:

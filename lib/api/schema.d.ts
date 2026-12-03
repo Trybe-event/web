@@ -4269,8 +4269,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -4297,8 +4297,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
