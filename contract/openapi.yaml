@@ -10,7 +10,9 @@ info:
     - `public`: no session required
     - `authenticated`: a valid Clerk session, with or without an account binding
     - `authenticated-bound`: a session bound to any account type
-    - `organizer` / `attendee` / `admin`: a session bound to that account type
+    - `organizer` / `attendee`: a session bound to that account type
+    - `admin`: a listed administrator whose session passed the two-step check
+    - `admin-setup`: a listed administrator before the two-step check (the check itself)
     - `webhook`: signed provider callback, no session
 
     Errors always use the `Error` schema. Lists use cursor pagination
@@ -1332,6 +1334,75 @@ paths:
         "200":
           description: Platform totals
           content: { application/json: { schema: { $ref: "#/components/schemas/AdminOverview" } } }
+  /admin/two-step/setup:
+    post:
+      tags: [admin]
+      operationId: startAdminTwoStep
+      summary: A new authenticator key for this administrator
+      description: >-
+        Only while a Trybe operator's 15-minute setup window is open (cmd/admin -enroll)
+        and no authenticator is confirmed. The key is shown once and stored encrypted.
+      x-account: admin-setup
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: The key and its otpauth URI for a QR code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, uri]
+                properties:
+                  secret: { type: string, description: Base32 }
+                  uri: { type: string }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /admin/two-step/confirm:
+    post:
+      tags: [admin]
+      operationId: confirmAdminTwoStep
+      summary: Turn on the new authenticator with its first code
+      description: Also verifies this session. Five wrong codes lock the check for 15 minutes.
+      x-account: admin-setup
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties: { code: { type: string, pattern: '^[0-9]{6}$' } }
+      responses:
+        "204": { description: Authenticator on and session verified }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /admin/two-step/verify:
+    post:
+      tags: [admin]
+      operationId: verifyAdminTwoStep
+      summary: Verify this session with an authenticator code
+      description: >-
+        A code is accepted once. The session stays verified for 12 hours. Five wrong
+        codes lock the check for 15 minutes.
+      x-account: admin-setup
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties: { code: { type: string, pattern: '^[0-9]{6}$' } }
+      responses:
+        "204": { description: Session verified }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /admin/reports:
     get:
       tags: [admin]
@@ -1705,7 +1776,13 @@ components:
         organization: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
         business: { $ref: "#/components/schemas/OrganizerBusiness", description: Present for organizers only }
-        two_step_verified: { type: boolean, description: "Administrators only: whether this session used a second factor, which the admin console requires" }
+        admin_two_step:
+          type: string
+          enum: [verified, challenge, setup, unavailable]
+          description: >-
+            Administrators only. verified: this session passed the authenticator check.
+            challenge: enter a code. setup: add an authenticator (only while an operator's
+            setup window is open). unavailable: the server has no two-step key.
     OrganizerBusiness:
       type: object
       required: [support_email, support_phone, website, city, country_code, timezone, about, notify_event_updates, notify_event_summaries]

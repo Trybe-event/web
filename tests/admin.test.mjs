@@ -10,7 +10,7 @@ const reportId = "11111111-1111-4111-8111-111111111111";
 function harness({
   session = {
     kind: "bound",
-    account: { type: "admin", two_step_verified: true },
+    account: { type: "admin", admin_two_step: "verified" },
   },
   status = 200,
   fails = false,
@@ -141,7 +141,7 @@ test("an administrator without two-step verification is not let into the console
   const access = harness({
     session: {
       kind: "bound",
-      account: { type: "admin", two_step_verified: false },
+      account: { type: "admin", admin_two_step: "challenge" },
     },
   });
   assert.equal((await access.loadReports()).kind, "unavailable");

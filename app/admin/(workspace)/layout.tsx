@@ -5,7 +5,7 @@ import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Alert, ButtonLink, Logo } from "@/components/ui";
-import { TwoStepSetup } from "@/components/admin/two-step-setup";
+import { TwoStepCheck } from "@/components/admin/two-step-check";
 import { administratorState } from "@/lib/admin";
 
 export default async function AdministratorLayout({
@@ -35,9 +35,9 @@ export default async function AdministratorLayout({
           <AdminNav />
           <div className="min-w-0">{children}</div>
         </div>
-      ) : state === "two-step" ? (
+      ) : state === "challenge" || state === "setup" ? (
         <div className="mt-6">
-          <TwoStepSetup />
+          <TwoStepCheck mode={state} />
         </div>
       ) : (
         <Alert>
