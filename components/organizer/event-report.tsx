@@ -42,11 +42,16 @@ export function EventReport({ eventId }: { eventId: string }) {
       .catch(() => {});
   }, [eventId]);
 
+  // A report takes a moment to build and arrives by email. Nothing polls: the list is
+  // fetched again when the organizer comes back to this tab while one is preparing.
   const preparing = reports?.some((r) => r.status === "queued") ?? false;
   useEffect(() => {
     if (!preparing) return;
-    const timer = setInterval(() => void load(), 4000);
-    return () => clearInterval(timer);
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    return () => document.removeEventListener("visibilitychange", onReturn);
   }, [preparing, load]);
 
   async function request() {
@@ -106,7 +111,7 @@ export function EventReport({ eventId }: { eventId: string }) {
                   {r.status === "ready"
                     ? `Ready. Available until ${when(r.expires_at)}.`
                     : r.status === "queued"
-                      ? "Being prepared…"
+                      ? "Being prepared. We'll email it when it's ready."
                       : "This report could not be made. Request it again."}
                 </span>
               </span>

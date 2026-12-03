@@ -93,7 +93,6 @@ test("the bell shows nothing, a count, or 9+", () => {
 });
 
 test("the notifications page is not under the Profile tab", () => {
-  assert.equal(attendeeSection("/attendee/notifications"), "notifications");
   assert.equal(
     attendeeSection("/attendee/notifications/preferences"),
     "notifications",

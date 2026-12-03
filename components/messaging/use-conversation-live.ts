@@ -16,16 +16,12 @@ import {
 } from "@/lib/messaging/chat-socket";
 import type { Message } from "@/lib/messaging/thread";
 
-// MSW answers fetch, not WebSocket, and a deployment may not configure the
-// public API origin. Both cases fall back to a REST refresh on an interval, so
-// the thread still converges without a live socket.
+// MSW answers fetch, not WebSocket, and a deployment may not configure the public API
+// origin. Then the thread has no live updates (status "offline"); it never polls.
 const mockMode = process.env.NEXT_PUBLIC_API_MOCKS === "1";
-const POLL_MS = 10_000;
 const TICKET_PATH = "/ws/tickets";
-const MESSAGES_PATH = "/conversations/{conversationId}/messages";
 
-export type LiveStatus =
-  "connecting" | "live" | "polling" | "retrying" | "offline";
+export type LiveStatus = "connecting" | "live" | "retrying" | "offline";
 
 type LiveHandlers = {
   conversationId: string;
@@ -51,7 +47,11 @@ export function useConversationLive({
   onReconnect,
   onAccessEnded,
 }: LiveHandlers): { status: LiveStatus } {
-  const [status, setStatus] = useState<LiveStatus>("connecting");
+  // Without a socket origin (mock mode, or none configured) there is nothing to open.
+  const origin = mockMode ? null : socketOrigin();
+  const [status, setStatus] = useState<LiveStatus>(
+    origin ? "connecting" : "offline",
+  );
   const messagesRef = useRef(onMessages);
   const reconnectRef = useRef(onReconnect);
   const accessEndedRef = useRef(onAccessEnded);
@@ -63,25 +63,8 @@ export function useConversationLive({
 
   useEffect(() => {
     if (!enabled) return;
-    const origin = mockMode ? null : socketOrigin();
 
-    if (!origin || typeof WebSocket === "undefined") {
-      let active = true;
-      const refresh = async () => {
-        const { data } = await api.GET(MESSAGES_PATH, {
-          params: { path: { conversationId }, query: { limit: 25 } },
-        });
-        if (!active) return;
-        setStatus("polling");
-        if (data) messagesRef.current(data.items);
-      };
-      void refresh();
-      const poll = setInterval(() => void refresh(), POLL_MS);
-      return () => {
-        active = false;
-        clearInterval(poll);
-      };
-    }
+    if (!origin || typeof WebSocket === "undefined") return;
 
     let active = true;
     let socket: WebSocket | null = null;
@@ -162,7 +145,7 @@ export function useConversationLive({
       if (ping) clearInterval(ping);
       socket?.close(1000);
     };
-  }, [conversationId, enabled]);
+  }, [conversationId, enabled, origin]);
 
   return { status };
 }

@@ -52,7 +52,6 @@ const REPORT_LABELS: Record<ReportReason, string> = {
 const LIVE_LABELS = {
   connecting: "Connecting…",
   retrying: "Reconnecting — messages will catch up.",
-  polling: "Refreshing every few seconds.",
   offline: "Live updates aren't available; refresh to see new messages.",
   live: "",
 } as const;
