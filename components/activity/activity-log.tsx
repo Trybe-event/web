@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Alert, Button, EmptyState } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -60,33 +60,34 @@ export function ActivityLog({ viewer }: { viewer: LogViewer }) {
   const [next, setNext] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [more, setMore] = useState(false);
+  // Counts requests, so an answer that arrives after a newer request is dropped.
+  const asked = useRef(0);
 
-  const load = useCallback(
-    () =>
-      fetchPage(viewer, { tag, account_id: person?.id }).then((page) => {
-        if (!page) return setState("failed");
-        setItems(page.items);
-        setNext(page.next_cursor ?? null);
-        setState("ready");
-      }),
-    [viewer, tag, person],
-  );
+  const load = useCallback(() => {
+    const n = ++asked.current;
+    return fetchPage(viewer, { tag, account_id: person?.id }).then((page) => {
+      if (n !== asked.current) return;
+      if (!page) return setState("failed");
+      setItems(page.items);
+      setNext(page.next_cursor ?? null);
+      setState("ready");
+    });
+  }, [viewer, tag, person]);
 
   useEffect(() => {
-    let live = true;
-    const reload = () => {
-      if (live) void load();
-    };
+    const counter = asked;
+    const reload = () => void load();
     reload();
     const stop = subscribeLive({ activity: reload, resync: reload });
     return () => {
-      live = false;
+      counter.current++; // drop answers still on the way
       stop();
     };
   }, [load]);
 
   async function loadMore() {
     if (!next) return;
+    const n = asked.current;
     setMore(true);
     const page = await fetchPage(viewer, {
       tag,
@@ -94,6 +95,7 @@ export function ActivityLog({ viewer }: { viewer: LogViewer }) {
       cursor: next,
     });
     setMore(false);
+    if (n !== asked.current) return; // the list was reloaded meanwhile
     if (!page) return setState("failed");
     setItems((prev) => [...prev, ...page.items]);
     setNext(page.next_cursor ?? null);

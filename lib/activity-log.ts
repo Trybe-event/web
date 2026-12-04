@@ -42,7 +42,9 @@ export function describe(entry: ActivityEntry): {
   meta?: string;
 } {
   const d = (entry.detail ?? {}) as Record<string, unknown>;
-  const event = entry.event_name ?? "an event";
+  // A deleted event keeps its log rows for 90 days but loses its name.
+  const event =
+    entry.event_name ?? (entry.event_id ? "a deleted event" : "an event");
   const place = [text(d, "city"), text(d, "country")]
     .filter(Boolean)
     .join(", ");
@@ -122,10 +124,10 @@ export function describe(entry: ActivityEntry): {
       return { title: `${email} email failed`, meta: "Trying again" };
     case "system.email_recovered":
       return { title: `${email} email sent`, meta: "Delivered after a retry" };
+    case "registration.approve":
+      return { title: `Approved a registration for ${event}` };
+    case "registration.reject":
+      return { title: `Declined a registration for ${event}` };
   }
-  if (entry.action.startsWith("registration."))
-    return {
-      title: `Registration ${entry.action.slice(13).replace(/_/g, " ")}`,
-    };
   return { title: entry.action };
 }

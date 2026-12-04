@@ -49,6 +49,15 @@ test("entries read as one short line with a detail line", () => {
     "Welcome email failed",
   );
   assert.equal(describe(entry("something.new")).title, "something.new");
+  assert.equal(
+    describe(entry("event.published", {}, { event_name: null, event_id: "e1" }))
+      .title,
+    "Published a deleted event",
+  );
+  assert.equal(
+    describe(entry("registration.approve")).title,
+    "Approved a registration for DevFest",
+  );
 });
 
 test("attendees cannot filter by system or admin entries", () => {
