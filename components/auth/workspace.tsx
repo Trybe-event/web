@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { VisitTracker } from "@/components/activity/visit-tracker";
 import { RelevancePrompt } from "@/components/feedback/relevance-prompt";
 import { OrganizerWorkspaceShell } from "@/components/organizer/workspace-shell";
 import { AttendeeWorkspaceShell } from "@/components/attendee/workspace-shell";
@@ -39,6 +40,7 @@ export function WorkspaceShell({
         businessName={organizerAccount?.organization?.trim() || "Your business"}
         ownerName={organizerAccount?.full_name?.trim() || "Account owner"}
       >
+        <VisitTracker />
         {children}
       </OrganizerWorkspaceShell>
     );
@@ -50,6 +52,7 @@ export function WorkspaceShell({
       accountName={attendeeAccount?.full_name}
     >
       <RelevancePrompt />
+      <VisitTracker />
       {children}
     </AttendeeWorkspaceShell>
   );

@@ -447,6 +447,31 @@ body {
   color: var(--ink);
   border-bottom-color: var(--ink);
 }
+/* Activity log (components/activity/activity-log.tsx): one line per entry, a tag icon,
+   and system rows marked in the danger colour. */
+.activity-log-filters {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.activity-log {
+  border-top: 1px solid var(--line);
+}
+.activity-log li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.activity-log li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.activity-log li[data-tag="system"] > svg {
+  color: var(--danger);
+}
 .attendee-event-search {
   position: relative;
   width: min(100%, 184px);

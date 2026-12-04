@@ -23,6 +23,7 @@ servers:
     description: Local API
 tags:
   - name: system
+  - name: activity
   - name: accounts
   - name: profiles
   - name: uploads
@@ -525,6 +526,32 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/OrganizerEventSummary" } }
+  /organizer/activity:
+    get:
+      tags: [activity]
+      operationId: getOrganizerActivity
+      summary: The organizer's activity log
+      description: >-
+        Their own sign-ins and actions, and everything on their events: joins, check-ins,
+        and report builds that failed, were retried or recovered. Kept 90 days.
+      x-account: organizer
+      x-milestone: V2-3
+      parameters:
+        - { name: tag, in: query, schema: { $ref: "#/components/schemas/ActivityTag" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Log entries, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ActivityEntry" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
   /organizer/analytics:
     get:
       tags: [organizer]
@@ -1124,6 +1151,52 @@ paths:
           description: Activity across events
           content: { application/json: { schema: { $ref: "#/components/schemas/MyActivity" } } }
 
+  /me/activity-log:
+    get:
+      tags: [activity]
+      operationId: getMyActivityLog
+      summary: The attendee's own activity log
+      description: >-
+        Their sign-ins and sign-outs (device and approximate city), page visits, and actions
+        by or about them, such as joining an event or being checked in. Kept 90 days.
+      x-account: attendee
+      x-milestone: V2-3
+      parameters:
+        - { name: tag, in: query, schema: { $ref: "#/components/schemas/ActivityTag" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Log entries, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ActivityEntry" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
+  /me/visits:
+    post:
+      tags: [activity]
+      operationId: recordVisit
+      summary: Record a page the signed-in person opened
+      description: Sent by the website on navigation. Only the path is kept, without query or fragment.
+      x-account: authenticated-bound
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties: { path: { type: string, pattern: '^/[A-Za-z0-9/_.\-]{0,200}$' } }
+      responses:
+        "204": { description: Recorded }
+        "400": { $ref: "#/components/responses/Error" }
+
   # ------------------------------------------------------------------ discovery
   /events/{eventId}/attendees:
     parameters: [{ $ref: "#/components/parameters/EventId" }]
@@ -1334,6 +1407,33 @@ paths:
         "200":
           description: Platform totals
           content: { application/json: { schema: { $ref: "#/components/schemas/AdminOverview" } } }
+  /admin/activity:
+    get:
+      tags: [admin]
+      operationId: getAdminActivity
+      summary: The platform activity log
+      description: >-
+        Every entry: sign-ins and sign-outs, page visits, actions, admin actions, server
+        errors, and background work that failed, was retried or recovered. Kept 90 days.
+      x-account: admin
+      x-milestone: V2-3
+      parameters:
+        - { name: account_id, in: query, schema: { type: string, format: uuid }, description: "Only entries by or about this account" }
+        - { name: tag, in: query, schema: { $ref: "#/components/schemas/ActivityTag" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Log entries, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ActivityEntry" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
   /admin/two-step/setup:
     post:
       tags: [admin]
@@ -1766,6 +1866,35 @@ components:
           description: Field name to message, for validation errors
 
     AccountType: { type: string, enum: [organizer, attendee, admin] }
+    ActivityTag:
+      type: string
+      enum: [auth, activity, navigation, system, admin]
+    ActivityEntry:
+      type: object
+      required: [id, tag, action, at, actor_type, actor_id, actor_name, event_id, event_name, detail]
+      properties:
+        id: { type: integer, format: int64 }
+        tag: { $ref: "#/components/schemas/ActivityTag" }
+        action:
+          type: string
+          description: >-
+            For example session.signed_in, session.signed_out, session.revoked, page.visit,
+            event.published, membership.active, event.checked_in, admin.two_step_enrolled,
+            system.error, system.job_failed, system.report_failed, system.report_retrying,
+            system.report_recovered, system.email_failed, system.email_retrying,
+            system.email_recovered.
+        at: { type: string, format: date-time }
+        actor_type: { type: string, enum: [organizer, attendee, admin, system] }
+        actor_id: { type: [string, "null"], format: uuid }
+        actor_name: { type: [string, "null"] }
+        event_id: { type: [string, "null"], format: uuid }
+        event_name: { type: [string, "null"] }
+        detail:
+          type: object
+          description: >-
+            Depends on the action: browser, device, mobile, city, country, impersonated for
+            sessions; path for page visits; method, route, status, request_id, account_id for
+            server errors; job and error for job failures; attempts (and kind, state for email).
     Account:
       type: object
       required: [id, type, full_name, created_at]

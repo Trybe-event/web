@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { VisitTracker } from "@/components/activity/visit-tracker";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
@@ -32,6 +33,7 @@ export default async function AdministratorLayout({
       </header>
       {allowed ? (
         <div className="admin-body">
+          <VisitTracker />
           <AdminNav />
           <div className="min-w-0">{children}</div>
         </div>

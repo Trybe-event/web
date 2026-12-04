@@ -1,0 +1,133 @@
+import type { Schemas } from "./api/client";
+
+export type ActivityEntry = Schemas["ActivityEntry"];
+export type ActivityTag = Schemas["ActivityTag"];
+export type LogViewer = "admin" | "organizer" | "attendee";
+
+export const TAG_LABELS: Record<ActivityTag, string> = {
+  auth: "Sign-ins",
+  activity: "Actions",
+  navigation: "Pages",
+  system: "System",
+  admin: "Admin",
+};
+
+// The tags each viewer can filter by: attendees have no system or admin rows.
+export const VIEWER_TAGS: Record<LogViewer, ActivityTag[]> = {
+  admin: ["auth", "activity", "navigation", "system", "admin"],
+  organizer: ["auth", "activity", "system"],
+  attendee: ["auth", "activity", "navigation"],
+};
+
+const EMAIL_KINDS: Record<string, string> = {
+  welcome: "Welcome",
+  registration: "Registration",
+  event_created: "Event created",
+  event_started: "Event started",
+  event_ending: "Event ending",
+  end_reminder: "End reminder",
+  organizer_summary: "Organizer summary",
+  attendee_summary: "Attendee summary",
+  event_report: "Event report",
+};
+
+function text(detail: Record<string, unknown>, key: string): string {
+  const value = detail[key];
+  return typeof value === "string" ? value : "";
+}
+
+// describe turns a log entry into one short line and an optional detail line.
+export function describe(entry: ActivityEntry): {
+  title: string;
+  meta?: string;
+} {
+  const d = (entry.detail ?? {}) as Record<string, unknown>;
+  // A deleted event keeps its log rows for 90 days but loses its name.
+  const event =
+    entry.event_name ?? (entry.event_id ? "a deleted event" : "an event");
+  const place = [text(d, "city"), text(d, "country")]
+    .filter(Boolean)
+    .join(", ");
+  const device = [text(d, "browser"), text(d, "device")]
+    .filter(Boolean)
+    .join(" on ");
+  const session = [device, place].filter(Boolean).join(" · ");
+  const impersonated = d.impersonated === true ? " (impersonated)" : "";
+  const email = EMAIL_KINDS[text(d, "kind")] ?? "An";
+  switch (entry.action) {
+    case "session.signed_in":
+      return { title: `Signed in${impersonated}`, meta: session || undefined };
+    case "session.signed_out":
+      return { title: "Signed out", meta: session || undefined };
+    case "session.revoked":
+      return { title: "Session ended remotely", meta: session || undefined };
+    case "page.visit":
+      return { title: `Opened ${text(d, "path")}` };
+    case "membership.active":
+      return { title: `Joined ${event}` };
+    case "membership.left":
+      return { title: `Left ${event}` };
+    case "membership.pending":
+      return { title: `Asked to join ${event}` };
+    case "membership.waitlisted":
+      return { title: `Joined the waitlist for ${event}` };
+    case "event.checked_in":
+      return { title: `Checked in at ${event}` };
+    case "event.published":
+      return { title: `Published ${event}` };
+    case "event.ended":
+      return { title: `Ended ${event}` };
+    case "event.auto_ended":
+      return { title: `${event} ended on schedule` };
+    case "event.draft_deleted":
+      return { title: "Deleted a draft event" };
+    case "event.networking_window_set":
+      return { title: `Set networking times for ${event}` };
+    case "account.updated":
+      return { title: "Updated account details" };
+    case "admin.created":
+      return { title: "Administrator account created" };
+    case "admin.two_step_enrolled":
+      return { title: "Turned on two-step verification" };
+    case "admin.two_step_enroll_opened":
+      return { title: "Two-step setup window opened" };
+    case "admin.two_step_reset":
+      return { title: "Two-step verification reset" };
+    case "system.error":
+      return {
+        title: `Server error on ${text(d, "method")} ${text(d, "route")}`,
+        meta: `Status ${String(d.status ?? "")} · request ${text(d, "request_id")}`,
+      };
+    case "system.job_failed":
+      return {
+        title: `Background job ${text(d, "job")} failed`,
+        meta: text(d, "error"),
+      };
+    case "system.report_failed":
+      return {
+        title: `Report for ${event} failed`,
+        meta: "Gave up after 3 tries",
+      };
+    case "system.report_retrying":
+      return { title: `Report for ${event} failed`, meta: "Trying again" };
+    case "system.report_recovered":
+      return {
+        title: `Report for ${event} ready`,
+        meta: "Built after a retry",
+      };
+    case "system.email_failed":
+      return {
+        title: `${email} email not sent`,
+        meta: `Marked ${text(d, "state")}`,
+      };
+    case "system.email_retrying":
+      return { title: `${email} email failed`, meta: "Trying again" };
+    case "system.email_recovered":
+      return { title: `${email} email sent`, meta: "Delivered after a retry" };
+    case "registration.approve":
+      return { title: `Approved a registration for ${event}` };
+    case "registration.reject":
+      return { title: `Declined a registration for ${event}` };
+  }
+  return { title: entry.action };
+}
