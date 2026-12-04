@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag, LayoutDashboard } from "lucide-react";
+import { Activity, Flag, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 const SECTIONS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
   { label: "Reports", href: "/admin/reports", icon: Flag },
+  { label: "Activity", href: "/admin/activity", icon: Activity },
 ] as const;
 
 export function AdminNav() {

@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   ArrowLeft,
+  Activity,
   BarChart3,
   LayoutDashboard,
   ListChecks,
@@ -80,15 +81,17 @@ export function OrganizerWorkspaceShell({
           ? "Manage event"
           : pathname === "/organizer/analytics"
             ? "Analytics"
-            : pathname === "/organizer/audience"
-              ? "Audience"
-              : pathname === "/organizer/payments"
-                ? "Payments"
-                : pathname === "/organizer/settings"
-                  ? "Settings"
-                  : pathname === "/organizer/notifications"
-                    ? "Notifications"
-                    : "My events";
+            : pathname === "/organizer/activity"
+              ? "Activity"
+              : pathname === "/organizer/audience"
+                ? "Audience"
+                : pathname === "/organizer/payments"
+                  ? "Payments"
+                  : pathname === "/organizer/settings"
+                    ? "Settings"
+                    : pathname === "/organizer/notifications"
+                      ? "Notifications"
+                      : "My events";
   const workspaceName = event
     ? event.name?.trim() || "Untitled event"
     : businessName;
@@ -220,6 +223,19 @@ export function OrganizerWorkspaceShell({
               >
                 <BarChart3 size={18} aria-hidden="true" />
                 <span className="organizer-sidebar-label">Analytics</span>
+              </Link>
+              <Link
+                href="/organizer/activity"
+                className="organizer-nav-item"
+                aria-label="Activity"
+                aria-current={
+                  pathname === "/organizer/activity" ? "page" : undefined
+                }
+                title="Activity"
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <Activity size={18} aria-hidden="true" />
+                <span className="organizer-sidebar-label">Activity</span>
               </Link>
               <Link
                 href="/organizer/audience"

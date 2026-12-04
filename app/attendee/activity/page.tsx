@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ActivityLog } from "@/components/activity/activity-log";
 import { AttendeeActivity } from "@/components/attendee/activity";
 import {
   WorkspaceShell,
@@ -42,6 +43,12 @@ export default async function AttendeeActivityPage() {
           </ButtonLink>
         </Alert>
       )}
+      <section className="mt-8 space-y-3" aria-labelledby="log-heading">
+        <h2 id="log-heading" className="text-lg font-semibold">
+          Recent activity
+        </h2>
+        <ActivityLog viewer="attendee" />
+      </section>
     </WorkspaceShell>
   );
 }

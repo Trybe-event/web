@@ -429,6 +429,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizer/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organizer's activity log
+         * @description Their own sign-ins and actions, and everything on their events: joins, check-ins, and report builds that failed, were retried or recovered. Kept 90 days.
+         */
+        get: operations["getOrganizerActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizer/analytics": {
         parameters: {
             query?: never;
@@ -913,6 +933,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/activity-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The attendee's own activity log
+         * @description Their sign-ins and sign-outs (device and approximate city), page visits, and actions by or about them, such as joining an event or being checked in. Kept 90 days.
+         */
+        get: operations["getMyActivityLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a page the signed-in person opened
+         * @description Sent by the website on navigation. Only the path is kept, without query or fragment.
+         */
+        post: operations["recordVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events/{eventId}/attendees": {
         parameters: {
             query?: never;
@@ -1117,6 +1177,26 @@ export interface paths {
          * @description Counts only: no names, contact details or message contents. Each figure with a change carries its total plus what happened in the last 30 days and the 30 days before.
          */
         get: operations["getAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The platform activity log
+         * @description Every entry: sign-ins and sign-outs, page visits, actions, admin actions, server errors, and background work that failed, was retried or recovered. Kept 90 days.
+         */
+        get: operations["getAdminActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1498,6 +1578,27 @@ export interface components {
         };
         /** @enum {string} */
         AccountType: "organizer" | "attendee" | "admin";
+        /** @enum {string} */
+        ActivityTag: "auth" | "activity" | "navigation" | "system" | "admin";
+        ActivityEntry: {
+            /** Format: int64 */
+            id: number;
+            tag: components["schemas"]["ActivityTag"];
+            /** @description For example session.signed_in, session.signed_out, session.revoked, page.visit, event.published, membership.active, event.checked_in, admin.two_step_enrolled, system.error, system.job_failed, system.report_failed, system.report_retrying, system.report_recovered, system.email_failed, system.email_retrying, system.email_recovered. */
+            action: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            actor_type: "organizer" | "attendee" | "admin" | "system";
+            /** Format: uuid */
+            actor_id: string | null;
+            actor_name: string | null;
+            /** Format: uuid */
+            event_id: string | null;
+            event_name: string | null;
+            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email). */
+            detail: Record<string, never>;
+        };
         Account: {
             /** Format: uuid */
             id: string;
@@ -3097,6 +3198,34 @@ export interface operations {
             };
         };
     };
+    getOrganizerActivity: {
+        parameters: {
+            query?: {
+                tag?: components["schemas"]["ActivityTag"];
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Log entries, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ActivityEntry"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     getOrganizerAnalytics: {
         parameters: {
             query?: never;
@@ -3912,6 +4041,59 @@ export interface operations {
             };
         };
     };
+    getMyActivityLog: {
+        parameters: {
+            query?: {
+                tag?: components["schemas"]["ActivityTag"];
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Log entries, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ActivityEntry"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    recordVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    path: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     listAttendees: {
         parameters: {
             query?: {
@@ -4219,6 +4401,36 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverview"];
                 };
             };
+        };
+    };
+    getAdminActivity: {
+        parameters: {
+            query?: {
+                /** @description Only entries by or about this account */
+                account_id?: string;
+                tag?: components["schemas"]["ActivityTag"];
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Log entries, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ActivityEntry"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     startAdminTwoStep: {

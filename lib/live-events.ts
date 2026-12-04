@@ -6,8 +6,10 @@ import { streamWhileVisible } from "./visible-stream";
 // subscriber and closes with the last.
 
 export type LiveListener = {
-  // A pushed event's JSON payload.
+  // A pushed notification's JSON payload.
   message?: (data: string) => void;
+  // The viewer's activity log has new entries; reload it.
+  activity?: () => void;
   // The stream (re)opened after a gap; fetch what may have been missed.
   resync?: () => void;
   // Whether the stream is connected, for a status line.
@@ -28,7 +30,11 @@ export function subscribeLive(listener: LiveListener): () => void {
       "/api/notifications/stream",
       (source, resumed) => {
         let missed = resumed;
-        source.onmessage = (event) => each((l) => l.message?.(event.data));
+        // The API names its events; the plain message handler hears only unnamed ones.
+        source.addEventListener("notification", (event) =>
+          each((l) => l.message?.((event as MessageEvent<string>).data)),
+        );
+        source.addEventListener("activity", () => each((l) => l.activity?.()));
         source.onopen = () => {
           each((l) => l.connected?.(true));
           if (missed) {
