@@ -147,3 +147,46 @@ test("an administrator without two-step verification is not let into the console
   assert.equal((await access.loadReports()).kind, "unavailable");
   assert.equal(access.calls.length, 0, "no admin data is requested");
 });
+
+test("only a verified administrator can look up accounts", async () => {
+  for (const type of ["attendee", "organizer"]) {
+    const access = harness({ session: { kind: "bound", account: { type } } });
+    await assert.rejects(access.loadUsers({}), /not-found/);
+    await assert.rejects(access.loadUser(reportId), /not-found/);
+    assert.equal(access.calls.length, 0);
+  }
+  const unverified = harness({
+    session: {
+      kind: "bound",
+      account: { type: "admin", admin_two_step: "challenge" },
+    },
+  });
+  assert.equal(await unverified.loadUsers({}), undefined);
+  assert.equal(unverified.calls.length, 0);
+
+  const admin = harness();
+  await admin.loadUser(reportId);
+  assert.equal(admin.calls[0].options.params.path.accountId, reportId);
+  await assert.rejects(admin.loadUser("../reports"), /not-found/);
+  await assert.rejects(
+    harness({ status: 404 }).loadUser(reportId),
+    /not-found/,
+  );
+  assert.equal(await harness({ status: 500 }).loadUser(reportId), undefined);
+  assert.equal(await harness({ fails: true }).loadUsers({}), undefined);
+});
+
+test("the user search keeps known filters and drops the rest", () => {
+  const { userQuery } = harness();
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(
+    plain(
+      userQuery({ q: " Tomi ", type: "attendee", status: "suspended", x: "1" }),
+    ),
+    { q: "Tomi", type: "attendee", status: "suspended" },
+  );
+  assert.deepEqual(
+    plain(userQuery({ q: "", type: "admin", status: ["active", "x"] })),
+    {},
+  );
+});

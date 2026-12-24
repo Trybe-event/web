@@ -162,3 +162,78 @@ test("an uncertain moderation response requires reload instead of another submis
   assert.equal(access.calls.length, 1);
   assert.equal(access.refreshes(), 0);
 });
+
+function accountHarness(status, response) {
+  const slots = [];
+  let index = 0;
+  const calls = [];
+  const { AccountAction } = loadModule(
+    "../app/admin/(workspace)/users/[accountId]/account-action.tsx",
+    {
+      react: {
+        useState(initial) {
+          const slot = index++;
+          if (!(slot in slots)) slots[slot] = initial;
+          return [slots[slot], (value) => (slots[slot] = value)];
+        },
+      },
+      "next/navigation": {
+        useRouter: () => ({ refresh: () => calls.push("refresh") }),
+      },
+      "@/components/ui": Object.fromEntries(
+        ["Alert", "Button", "Dialog", "Field", "Textarea"].map((n) => [n, n]),
+      ),
+      "@/lib/api/client": {
+        api: {
+          POST: async (path, options) => {
+            calls.push(options.body);
+            return response;
+          },
+        },
+        errorMessage: (error, fallback) => error?.message ?? fallback,
+        fieldErrors: () => ({}),
+      },
+    },
+  );
+  const render = () => {
+    index = 0;
+    return AccountAction({
+      user: { id: "u1", type: "attendee", full_name: "Tomi", status },
+    });
+  };
+  const submit = () =>
+    find(render(), "form").props.onSubmit({ preventDefault() {} });
+  const write = (value) =>
+    find(render(), "Textarea").props.onChange({ target: { value } });
+  return { calls, render, submit, write };
+}
+
+test("an account is suspended or restored only with a reason", async () => {
+  for (const [status, action] of [
+    ["active", "suspend"],
+    ["suspended", "restore"],
+  ]) {
+    const access = accountHarness(status, { response: { ok: true } });
+    await access.submit();
+    assert.equal(access.calls.length, 0);
+    access.write("  Checked  ");
+    await access.submit();
+    assert.equal(
+      JSON.stringify(access.calls),
+      JSON.stringify([{ action, reason: "Checked" }, "refresh"]),
+    );
+  }
+});
+
+test("a refused account action says why and reloads the account", async () => {
+  const access = accountHarness("active", {
+    response: { ok: false, status: 409 },
+    error: { message: "This account is already suspended." },
+  });
+  access.write("Spam");
+  await access.submit();
+  assert.ok(
+    find(access.render(), "Alert", "This account is already suspended."),
+  );
+  assert.equal(access.calls.at(-1), "refresh");
+});

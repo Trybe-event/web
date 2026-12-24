@@ -1554,6 +1554,78 @@ paths:
           description: Updated report
           content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } }
 
+  /admin/users:
+    get:
+      tags: [admin]
+      operationId: listAdminUsers
+      summary: Search attendee and organizer accounts
+      description: >-
+        Newest first. Name, type and status only, never contact details, profile content or
+        messages. Administrators and deleted accounts are not listed.
+      x-account: admin
+      x-milestone: V2-3
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Part of a name or organization, in any case" }
+        - { name: type, in: query, schema: { type: string, enum: [attendee, organizer] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended] } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
+  /admin/users/{accountId}:
+    parameters: [{ $ref: "#/components/parameters/AccountId" }]
+    get:
+      tags: [admin]
+      operationId: getAdminUser
+      summary: One account, the reports about it and every administrator decision
+      x-account: admin
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Account detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetail" } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/users/{accountId}/actions:
+    parameters: [{ $ref: "#/components/parameters/AccountId" }]
+    post:
+      tags: [admin]
+      operationId: actOnAdminUser
+      summary: Suspend or restore an account
+      description: >-
+        Suspending ends the account's access at once. An attendee also leaves every event; an
+        organizer's events stay up. Restoring gives access back: past events count as attended
+        again, and upcoming ones can be joined again. 409 when the account is already in that
+        state.
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [suspend, restore] }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200":
+          description: Updated account detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetail" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
   # ------------------------------------------------------------------ notifications
   /notifications:
     get:
@@ -1832,6 +1904,7 @@ components:
     AttendeeId: { name: attendeeId, in: path, required: true, schema: { type: string, format: uuid } }
     ConnectionId: { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
     ConversationId: { name: conversationId, in: path, required: true, schema: { type: string, format: uuid } }
+    AccountId: { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
     ReportId: { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
     Slug: { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{3,80}$" } }
     Cursor: { name: cursor, in: query, schema: { type: string } }
@@ -1894,7 +1967,8 @@ components:
           description: >-
             Depends on the action: browser, device, mobile, city, country, impersonated for
             sessions; path for page visits; method, route, status, request_id, account_id for
-            server errors; job and error for job failures; attempts (and kind, state for email).
+            server errors; job and error for job failures; attempts (and kind, state for email);
+            account_id and reason for administrator decisions about an account.
     Account:
       type: object
       required: [id, type, full_name, created_at]
@@ -2577,6 +2651,34 @@ components:
         details: { type: [string, "null"] }
         status: { type: string, enum: [open, actioned, dismissed] }
         created_at: { type: string, format: date-time }
+    AdminUser:
+      type: object
+      required: [id, type, full_name, organization, status, open_reports, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [attendee, organizer] }
+        full_name: { type: string }
+        organization: { type: [string, "null"], description: "Organizers only" }
+        status: { type: string, enum: [active, suspended] }
+        open_reports: { type: integer }
+        created_at: { type: string, format: date-time }
+    AdminUserDetail:
+      type: object
+      required: [user, reports, actions]
+      properties:
+        user: { $ref: "#/components/schemas/AdminUser" }
+        reports: { type: array, description: "The newest 50 reports about the account", items: { $ref: "#/components/schemas/Report" } }
+        actions:
+          type: array
+          description: The newest 50 administrator decisions, from reports or taken directly
+          items:
+            type: object
+            required: [action, reason, admin_name, created_at]
+            properties:
+              action: { type: string, enum: [dismiss, warn, remove_membership, suspend, restore] }
+              reason: { type: string }
+              admin_name: { type: string }
+              created_at: { type: string, format: date-time }
 
     NotificationKind:
       type: string

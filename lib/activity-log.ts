@@ -91,6 +91,19 @@ export function describe(entry: ActivityEntry): {
       return { title: "Turned on two-step verification" };
     case "admin.two_step_enroll_opened":
       return { title: "Two-step setup window opened" };
+    case "admin.dismiss":
+      return { title: "Dismissed a report", meta: text(d, "reason") };
+    case "admin.warn":
+      return { title: "Recorded a warning", meta: text(d, "reason") };
+    case "admin.remove_membership":
+      return {
+        title: "Removed someone from an event",
+        meta: text(d, "reason"),
+      };
+    case "admin.suspend":
+      return { title: "Suspended an account", meta: text(d, "reason") };
+    case "admin.restore":
+      return { title: "Restored an account", meta: text(d, "reason") };
     case "admin.two_step_reset":
       return { title: "Two-step verification reset" };
     case "system.error":

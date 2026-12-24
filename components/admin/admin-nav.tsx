@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Flag, LayoutDashboard } from "lucide-react";
+import { Activity, Flag, LayoutDashboard, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 // phones (CSS in .admin-nav). Add V2-3 sections here.
 const SECTIONS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
+  { label: "Users", href: "/admin/users", icon: Users },
   { label: "Reports", href: "/admin/reports", icon: Flag },
   { label: "Activity", href: "/admin/activity", icon: Activity },
 ] as const;

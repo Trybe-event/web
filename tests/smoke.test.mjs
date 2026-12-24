@@ -147,6 +147,8 @@ test("moderation routes require administrator sign-in and expose no self-registr
     "/admin",
     "/admin/reports",
     "/admin/reports/11111111-1111-4111-8111-111111111111",
+    "/admin/users",
+    "/admin/users/11111111-1111-4111-8111-111111111111",
   ]) {
     const response = await get(path);
     assert.equal(response.status, 307);

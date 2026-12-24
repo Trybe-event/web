@@ -54,6 +54,10 @@ test("entries read as one short line with a detail line", () => {
       .title,
     "Published a deleted event",
   );
+  assert.deepEqual(describe(entry("admin.suspend", { reason: "Spam" })), {
+    title: "Suspended an account",
+    meta: "Spam",
+  });
   assert.equal(
     describe(entry("registration.approve")).title,
     "Approved a registration for DevFest",
