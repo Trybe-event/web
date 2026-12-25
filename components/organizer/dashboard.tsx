@@ -11,7 +11,7 @@ import { RetryDashboard } from "./retry-dashboard";
 import { EventThumbnail } from "./event-thumbnail";
 import { DeleteDraft } from "./delete-draft";
 import { OrganizerEventList } from "./event-list";
-import { eventListTab } from "@/lib/event-lifecycle";
+import { isDraft, eventListTab } from "@/lib/event-lifecycle";
 
 export function DashboardLoading() {
   return (
@@ -24,10 +24,10 @@ export function DashboardLoading() {
 }
 
 function EventRow({ event }: { event: OrganizerEvent }) {
-  const destination =
-    event.status === "draft"
-      ? `/organizer/events/${encodeURIComponent(event.id)}/edit`
-      : `/organizer/events/${encodeURIComponent(event.id)}`;
+  const draft = isDraft(event);
+  const destination = draft
+    ? `/organizer/events/${encodeURIComponent(event.id)}/edit`
+    : `/organizer/events/${encodeURIComponent(event.id)}`;
   return (
     <Card className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 md:grid-cols-[6rem_minmax(0,1fr)]">
       <EventThumbnail imageUrl={event.image_url} name={event.name} />
@@ -57,9 +57,7 @@ function EventRow({ event }: { event: OrganizerEvent }) {
             {event.registrations.toLocaleString("en")}{" "}
             {event.registrations === 1 ? "registration" : "registrations"}
           </p>
-          {event.status === "draft" && (
-            <DeleteDraft eventId={event.id} name={event.name} />
-          )}
+          {draft && <DeleteDraft eventId={event.id} name={event.name} />}
           {event.ended_by_system && (
             <p className="text-xs text-muted">Ended automatically by Trybe</p>
           )}

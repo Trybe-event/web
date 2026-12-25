@@ -64,6 +64,20 @@ test("entries read as one short line with a detail line", () => {
   );
 });
 
+test("organizers read what Trybe did to their event, and why", () => {
+  assert.deepEqual(
+    describe(entry("admin.take_down", { reason: "Scam link" })),
+    {
+      title: "Trybe took down DevFest",
+      meta: "Scam link",
+    },
+  );
+  assert.equal(
+    describe(entry("admin.feature")).title,
+    "Trybe featured DevFest",
+  );
+});
+
 test("attendees cannot filter by system or admin entries", () => {
   assert.deepEqual(VIEWER_TAGS.attendee, ["auth", "activity", "navigation"]);
 });

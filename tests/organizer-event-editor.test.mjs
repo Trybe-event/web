@@ -145,6 +145,9 @@ function editorHarness({
         useWatch: () => values,
       },
       "@/lib/event-setup": setup,
+      "@/lib/event-lifecycle": {
+        isDraft: (event) => event.status === "draft" && !event.takedown_reason,
+      },
       "@/lib/event-form": draftModel,
       "./event-editor-context": { EventEditorContext: "editor-provider" },
       "./program-builder": { ProgramBuilder: "program-builder" },
