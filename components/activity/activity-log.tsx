@@ -194,6 +194,19 @@ export function ActivityLog({ viewer }: { viewer: LogViewer }) {
                         </Link>
                       </>
                     )}
+                  {viewer === "admin" &&
+                    entry.tag === "admin" &&
+                    entry.event_id && (
+                      <>
+                        {" · "}
+                        <Link
+                          className="underline"
+                          href={`/admin/events/${entry.event_id}`}
+                        >
+                          View event
+                        </Link>
+                      </>
+                    )}
                 </p>
               </div>
             </li>

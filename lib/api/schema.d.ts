@@ -1378,6 +1378,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search published, ended and taken-down events
+         * @description Newest published first. An organizer's unpublished drafts are never listed.
+         */
+        get: operations["listAdminEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /** One event, its public content, the reports made at it and every decision */
+        get: operations["getAdminEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/{eventId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an event down, put it back, or feature it
+         * @description Taking an event down hides its page and stops registration, passes, check-in, networking, updates and emails. The organizer is notified and sees the reason; they can edit the event but not publish, end or delete it. Putting it back restores it with the same link and attendees. A featured event leads the public listing until it ends. 409 when the action does not fit the event's state.
+         */
+        post: operations["actOnAdminEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1864,6 +1925,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Why Trybe took the event down. While set, status is draft and the organizer cannot publish or delete it */
+            takedown_reason?: string | null;
         };
         /** @enum {string} */
         WindowState: "not_open" | "open" | "closed";
@@ -1938,6 +2001,8 @@ export interface components {
              * @enum {string}
              */
             pricing?: "free" | "paid";
+            /** @description Trybe picked the event; it leads the listing until it ends */
+            featured?: boolean;
         };
         OrganizerEventSummary: {
             /** Format: uuid */
@@ -1959,6 +2024,8 @@ export interface components {
             registrations: number;
             registration_state?: components["schemas"]["WindowState"];
             networking_state?: components["schemas"]["WindowState"];
+            /** @description Trybe took the event down; its status is draft until it is put back */
+            taken_down?: boolean;
         };
         Speaker: {
             name: string;
@@ -2409,6 +2476,53 @@ export interface components {
                 created_at: string;
             }[];
         };
+        /** @enum {string} */
+        AdminEventStatus: "published" | "ended" | "taken_down";
+        AdminEvent: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** Format: uuid */
+            organizer_id: string;
+            organizer_name: string;
+            organization: string;
+            status: components["schemas"]["AdminEventStatus"];
+            /** @enum {string} */
+            visibility: "public" | "private";
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            timezone: string;
+            /** Format: date-time */
+            published_at: string;
+            featured: boolean;
+            registrations: number;
+            /** @description Open reports between people at this event */
+            open_reports: number;
+        };
+        AdminEventDetail: {
+            event: components["schemas"]["AdminEvent"];
+            summary: string;
+            description: string;
+            venue_name: string | null;
+            venue_address: string | null;
+            attendance_url: string | null;
+            /** @description Short-lived view URL */
+            image_url: string | null;
+            /** @description The newest 50 reports made at the event */
+            reports: components["schemas"]["Report"][];
+            /** @description The newest 50 decisions to take the event down or put it back */
+            actions: {
+                /** @enum {string} */
+                action: "take_down" | "put_back";
+                reason: string;
+                admin_name: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         /**
          * @description question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
          *     The rest have no preference switch, and their text gives any number:
@@ -2418,9 +2532,10 @@ export interface components {
          *     - checkin_milestone: the same steps for one event day's check-ins.
          *     - question_asked: to the organizer for new attendee questions (subject_id the newest), merged per event while unread.
          *     - report_received: to administrators for new safety reports (subject_id the newest), merged while unread.
+         *     - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
          * @enum {string}
          */
-        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received";
+        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received" | "event_taken_down" | "event_put_back";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4762,6 +4877,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAdminEvents: {
+        parameters: {
+            query?: {
+                /** @description Part of an event or organization name, in any case */
+                q?: string;
+                status?: components["schemas"]["AdminEventStatus"];
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminEvent"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    getAdminEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEventDetail"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    actOnAdminEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "take_down" | "put_back" | "feature" | "unfeature";
+                    /** @description Required to take down or put back */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated event detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEventDetail"];
                 };
             };
             400: components["responses"]["Error"];

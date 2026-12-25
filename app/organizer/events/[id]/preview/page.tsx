@@ -4,6 +4,7 @@ import { EventHero } from "@/components/events/event-hero";
 import { ProgramView } from "@/components/events/program-view";
 import { RetryDashboard } from "@/components/organizer/retry-dashboard";
 import { loadOwnedEvent, loadOwnedProgram } from "@/lib/organizer-event";
+import { isDraft } from "@/lib/event-lifecycle";
 export const metadata: Metadata = { title: "Preview event" };
 export default async function EventPreviewPage({
   params,
@@ -29,7 +30,7 @@ export default async function EventPreviewPage({
         <div>
           <h1>Preview event</h1>
           <p>
-            {event.status === "draft"
+            {isDraft(event)
               ? "Only you can see this saved draft preview."
               : "Review your saved event details and program."}
           </p>

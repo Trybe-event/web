@@ -68,6 +68,10 @@ test("organizer and admin notifications open their workspace pages", () => {
   );
   assert.equal(at("question_asked"), "/organizer");
   assert.equal(
+    at("event_taken_down", { event_id: "e1" }),
+    "/organizer/events/e1",
+  );
+  assert.equal(
     at("report_received", { subject_id: "r1" }),
     "/admin/reports/r1",
   );

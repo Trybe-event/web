@@ -12,6 +12,7 @@ import type {
 } from "@/lib/organizer-dashboard";
 import { publicationErrors } from "@/lib/event-publication";
 import { eventDraftValues } from "@/lib/event-form";
+import { isDraft } from "@/lib/event-lifecycle";
 
 export function EventOverview({
   event,
@@ -36,16 +37,16 @@ export function EventOverview({
           <EventStatusBadges event={event} />
           <h1>{event.name || "Untitled event"}</h1>
           <p>
-            {event.status === "draft"
+            {isDraft(event)
               ? "Bring your event together, then review and publish."
               : "Your event, your community, all in one place."}
           </p>
         </div>
         <ButtonLink
-          href={event.status === "draft" ? `${root}/edit` : `${root}/preview`}
+          href={isDraft(event) ? `${root}/edit` : `${root}/preview`}
           variant="secondary"
         >
-          {event.status === "draft" ? "Continue setup" : "View event page"}
+          {isDraft(event) ? "Continue setup" : "View event page"}
         </ButtonLink>
       </header>
       <EndEventPrompt event={event} />
@@ -90,7 +91,7 @@ export function EventOverview({
       )}
       <Card className="organizer-event-checklist">
         <h2>
-          {event.status === "draft"
+          {isDraft(event)
             ? "Get ready to publish"
             : "Make the most of your event"}
         </h2>
@@ -127,7 +128,7 @@ export function EventOverview({
           <span>
             <strong>Bring your people</strong>
             <small>
-              {event.status === "draft"
+              {isDraft(event)
                 ? "Your link and QR become available after publication"
                 : "Share your event link and QR code"}
             </small>

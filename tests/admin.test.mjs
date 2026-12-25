@@ -190,3 +190,19 @@ test("the user search keeps known filters and drops the rest", () => {
     {},
   );
 });
+
+test("the event search keeps known filters, and bad ids never reach the API", async () => {
+  const admin = harness();
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(
+    plain(admin.eventQuery({ q: " Fest ", status: "taken_down", x: "1" })),
+    { q: "Fest", status: "taken_down" },
+  );
+  assert.deepEqual(plain(admin.eventQuery({ status: "draft" })), {});
+  await assert.rejects(admin.loadAdminEvent("../users"), /not-found/);
+  assert.equal(admin.calls.length, 0);
+  await assert.rejects(
+    harness({ status: 404 }).loadAdminEvent(reportId),
+    /not-found/,
+  );
+});

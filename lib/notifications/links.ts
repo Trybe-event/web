@@ -37,6 +37,9 @@ export function notificationHref(
     case "registration_milestone":
     case "checkin_milestone":
       return managed("/attendance");
+    case "event_taken_down":
+    case "event_put_back":
+      return managed("");
     case "question_asked":
       return managed("/engagement");
     case "report_received":

@@ -2,6 +2,7 @@ import { EventBasics, EventDetails } from "@/components/organizer/event-fields";
 import { EventForm } from "@/components/organizer/event-form";
 import { EventSettings } from "@/components/organizer/event-settings";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { isDraft } from "@/lib/event-lifecycle";
 export default async function EditEventPage({
   params,
 }: {
@@ -16,7 +17,7 @@ export default async function EditEventPage({
         <div>
           <h1>{owned.event.name || "Create your event"}</h1>
           <p>
-            {owned.event.status === "draft"
+            {isDraft(owned.event)
               ? "Build your invitation, then review and publish."
               : "Manage your event details and program."}
           </p>

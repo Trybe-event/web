@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventSharePanel } from "@/components/organizer/event-share";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { isDraft } from "@/lib/event-lifecycle";
 export const metadata: Metadata = { title: "Event reach" };
 export default async function ShareEventPage({
   params,
@@ -17,7 +18,7 @@ export default async function ShareEventPage({
         <div>
           <h1>Reach your people</h1>
           <p>
-            {event.status === "draft"
+            {isDraft(event)
               ? "Publish your event to activate its invitation."
               : "Share your event link and downloadable QR graphic."}
           </p>
