@@ -2602,3 +2602,13 @@ em {
     padding: 6px 8px;
   }
 }
+/* Icon above label, so every section fits a narrow phone. */
+@media (max-width: 599px) {
+  .admin-nav .organizer-nav-item {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    padding: 5px 2px;
+    font-size: 11px;
+  }
+}
