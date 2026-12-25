@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Alert, Button, EmptyState } from "@/components/ui";
@@ -181,6 +182,18 @@ export function ActivityLog({ viewer }: { viewer: LogViewer }) {
                       ` · ${by.name}`
                     ))}
                   {meta && ` · ${meta}`}
+                  {entry.tag === "admin" &&
+                    typeof entry.detail.account_id === "string" && (
+                      <>
+                        {" · "}
+                        <Link
+                          className="underline"
+                          href={`/admin/users/${entry.detail.account_id}`}
+                        >
+                          View account
+                        </Link>
+                      </>
+                    )}
                 </p>
               </div>
             </li>

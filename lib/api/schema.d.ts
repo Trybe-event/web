@@ -1317,6 +1317,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search attendee and organizer accounts
+         * @description Newest first. Name, type and status only, never contact details, profile content or messages. Administrators and deleted accounts are not listed.
+         */
+        get: operations["listAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        /** One account, the reports about it and every administrator decision */
+        get: operations["getAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{accountId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend or restore an account
+         * @description Suspending ends the account's access at once. An attendee also leaves every event; an organizer's events stay up. Restoring gives access back: past events count as attended again, and upcoming ones can be joined again. 409 when the account is already in that state.
+         */
+        post: operations["actOnAdminUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1596,7 +1657,7 @@ export interface components {
             /** Format: uuid */
             event_id: string | null;
             event_name: string | null;
-            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email). */
+            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email); account_id and reason for administrator decisions about an account. */
             detail: Record<string, never>;
         };
         Account: {
@@ -2320,6 +2381,34 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "attendee" | "organizer";
+            full_name: string;
+            /** @description Organizers only */
+            organization: string | null;
+            /** @enum {string} */
+            status: "active" | "suspended";
+            open_reports: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminUserDetail: {
+            user: components["schemas"]["AdminUser"];
+            /** @description The newest 50 reports about the account */
+            reports: components["schemas"]["Report"][];
+            /** @description The newest 50 administrator decisions, from reports or taken directly */
+            actions: {
+                /** @enum {string} */
+                action: "dismiss" | "warn" | "remove_membership" | "suspend" | "restore";
+                reason: string;
+                admin_name: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         /**
          * @description question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
          *     The rest have no preference switch, and their text gives any number:
@@ -2407,6 +2496,7 @@ export interface components {
         AttendeeId: string;
         ConnectionId: string;
         ConversationId: string;
+        AccountId: string;
         ReportId: string;
         Slug: string;
         Cursor: string;
@@ -4590,6 +4680,93 @@ export interface operations {
                     "application/json": components["schemas"]["Report"];
                 };
             };
+        };
+    };
+    listAdminUsers: {
+        parameters: {
+            query?: {
+                /** @description Part of a name or organization, in any case */
+                q?: string;
+                type?: "attendee" | "organizer";
+                status?: "active" | "suspended";
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminUser"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    getAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    actOnAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "suspend" | "restore";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated account detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listNotifications: {

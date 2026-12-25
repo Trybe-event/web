@@ -38,3 +38,12 @@ export const REPORT_ACTIONS: Record<
       "Suspend the reported attendee and remove their active event memberships. They will lose attendee access.",
   },
 };
+
+// Past tense, for the record of decisions about an account.
+export const DECISION_LABELS: Record<ReportAction | "restore", string> = {
+  dismiss: "Dismissed a report",
+  warn: "Recorded a warning",
+  remove_membership: "Removed from an event",
+  suspend: "Suspended",
+  restore: "Restored",
+};

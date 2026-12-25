@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, Badge, ButtonLink, Card } from "@/components/ui";
 import { loadReport } from "@/lib/admin";
@@ -39,6 +40,16 @@ export default async function ReportPage({
           <div>
             <dt className="font-semibold">Target identifier</dt>
             <dd className="break-all font-mono text-sm">{report.target_id}</dd>
+            {report.target_type === "profile" && (
+              <dd>
+                <Link
+                  className="font-semibold underline"
+                  href={`/admin/users/${report.target_id}`}
+                >
+                  View account
+                </Link>
+              </dd>
+            )}
           </div>
           <div>
             <dt className="font-semibold">Submitted</dt>
