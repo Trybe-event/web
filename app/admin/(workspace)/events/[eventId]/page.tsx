@@ -38,7 +38,7 @@ export default async function AdminEventPage({
         Back to events
       </ButtonLink>
       <header className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 basis-60">
+        <div className="min-w-0 flex-1 basis-80">
           <h1
             id="event-heading"
             className="break-words font-display text-3xl font-bold"
