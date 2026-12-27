@@ -29,6 +29,7 @@ export default async function ReportsPage({
     ...(query.type && { type: query.type }),
   };
   const waiting = query.status === "open";
+  const unfiltered = !query.status && !query.type && !query.cursor;
   return (
     <section className="space-y-4 py-6" aria-labelledby="reports-heading">
       <h1 id="reports-heading" className="font-display text-3xl font-bold">
@@ -68,7 +69,11 @@ export default async function ReportsPage({
       ) : result.queue.items.length === 0 ? (
         <EmptyState
           title={
-            waiting ? "Nothing waiting for a decision" : "No reports match"
+            waiting
+              ? "Nothing waiting for a decision"
+              : unfiltered
+                ? "No reports yet"
+                : "No reports match"
           }
           action={
             filters.status !== "all" && (
@@ -78,7 +83,7 @@ export default async function ReportsPage({
             )
           }
         >
-          {waiting
+          {waiting || unfiltered
             ? "New reports from attendees show up here."
             : "Try another status or type."}
         </EmptyState>
