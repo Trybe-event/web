@@ -11,10 +11,13 @@ import {
   Dialog,
   EmptyState,
   Field,
-  Select,
   Skeleton,
   Textarea,
 } from "@/components/ui";
+import {
+  ReportDialog,
+  type ReportTarget,
+} from "@/components/safety/report-dialog";
 import { api, errorMessage, type Schemas } from "@/lib/api/client";
 import {
   MAX_MESSAGE_LENGTH,
@@ -32,22 +35,6 @@ import {
 import { useConversationLive } from "./use-conversation-live";
 
 const PAGE_SIZE = 25;
-
-const REPORT_REASONS = [
-  "spam",
-  "harassment",
-  "impersonation",
-  "inappropriate",
-  "other",
-] as const;
-type ReportReason = (typeof REPORT_REASONS)[number];
-const REPORT_LABELS: Record<ReportReason, string> = {
-  spam: "Spam",
-  harassment: "Harassment",
-  impersonation: "Impersonation",
-  inappropriate: "Inappropriate content",
-  other: "Something else",
-};
 
 const LIVE_LABELS = {
   connecting: "Connecting…",
@@ -79,11 +66,7 @@ export function ConversationThread({
   const [blocked, setBlocked] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blocking, setBlocking] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
-  const [reportReason, setReportReason] = useState<ReportReason>("spam");
-  const [reportDetails, setReportDetails] = useState("");
-  const [reportFailure, setReportFailure] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget>();
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string | null>(null);
@@ -274,30 +257,6 @@ export function ConversationThread({
     setNotice("Blocked. This conversation is now read-only.");
   }
 
-  async function submitReport() {
-    setReporting(true);
-    setReportFailure(null);
-    const { error } = await api.POST("/reports", {
-      body: {
-        target_type: "conversation",
-        target_id: conversationId,
-        reason: reportReason,
-        details: reportDetails.trim() || undefined,
-      },
-    });
-    setReporting(false);
-    if (error) {
-      setReportFailure(
-        errorMessage(error, "The report wasn't sent. Try again."),
-      );
-      return;
-    }
-    setReportOpen(false);
-    setReportDetails("");
-    setReportReason("spam");
-    setNotice("Report received. Our team will review it.");
-  }
-
   if (loading) {
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 py-6">
@@ -369,7 +328,17 @@ export function ConversationThread({
           >
             <Ban size={14} aria-hidden="true" /> Block
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setReportOpen(true)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              setReporting({
+                type: "profile",
+                id: other.attendee_id,
+                title: `Report ${other.full_name}?`,
+              })
+            }
+          >
             <Flag size={14} aria-hidden="true" /> Report
           </Button>
         </div>
@@ -450,6 +419,22 @@ export function ConversationThread({
                         >
                           {messageTimeLabel(message.created_at)}
                         </time>
+                        {!mine && (
+                          <button
+                            type="button"
+                            aria-label="Report this message"
+                            className="-mb-2 -ml-3 inline-flex min-h-11 min-w-11 items-center justify-center text-muted hover:text-ink"
+                            onClick={() =>
+                              setReporting({
+                                type: "message",
+                                id: message.id,
+                                title: "Report this message?",
+                              })
+                            }
+                          >
+                            <Flag size={13} aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     </li>
                   );
@@ -533,53 +518,10 @@ export function ConversationThread({
         }
       />
 
-      <Dialog
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        title="Report this conversation"
-        description="Reports are private. The other person isn't told."
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setReportOpen(false)}>
-              Cancel
-            </Button>
-            <Button loading={reporting} onClick={() => void submitReport()}>
-              Send report
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {reportFailure && <Alert>{reportFailure}</Alert>}
-          <Field label="Reason">
-            {(fieldProps) => (
-              <Select
-                {...fieldProps}
-                value={reportReason}
-                onChange={(event) =>
-                  setReportReason(event.target.value as ReportReason)
-                }
-              >
-                {REPORT_REASONS.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {REPORT_LABELS[reason]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Details" optional>
-            {(fieldProps) => (
-              <Textarea
-                {...fieldProps}
-                value={reportDetails}
-                maxLength={1000}
-                onChange={(event) => setReportDetails(event.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-      </Dialog>
+      <ReportDialog
+        target={reporting}
+        onClose={() => setReporting(undefined)}
+      />
     </div>
   );
 }

@@ -1,105 +1,132 @@
+import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
-import { Alert, Badge, ButtonLink, EmptyState } from "@/components/ui";
-import { loadReports } from "@/lib/admin";
+
+import { Day } from "@/components/admin/history";
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonLink,
+  EmptyState,
+  Select,
+} from "@/components/ui";
+import { loadReports, reportQuery } from "@/lib/admin";
+import { STATUS_LABELS, TARGET_LABELS } from "@/lib/admin-reports";
+import { REPORT_REASONS } from "@/lib/reports";
+
+export const metadata: Metadata = { title: "Reports" };
 
 export default async function ReportsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const query = await searchParams;
-  const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
-  const result = await loadReports(cursor);
-  if (result.kind === "unavailable")
-    return (
-      <Alert>
-        Reports could not be loaded.{" "}
-        <ButtonLink href="/admin/reports">Try again</ButtonLink>
-      </Alert>
-    );
+  const query = reportQuery(await searchParams);
+  const result = await loadReports(query);
+  const filters = {
+    status: query.status ?? "all",
+    ...(query.type && { type: query.type }),
+  };
+  const waiting = query.status === "open";
   return (
-    <section className="space-y-6 py-6" aria-labelledby="reports-heading">
-      <div>
-        <span className="eyebrow">RESTRICTED REVIEW</span>
-        <h1 id="reports-heading" className="font-display text-3xl font-bold">
-          Report queue
-        </h1>
-        <p className="mt-2 text-muted">
-          Review reported activity. Every moderation action requires a reason
-          and is audited.
-        </p>
-      </div>
-      {result.queue.items.length === 0 ? (
+    <section className="space-y-4 py-6" aria-labelledby="reports-heading">
+      <h1 id="reports-heading" className="font-display text-3xl font-bold">
+        Reports
+      </h1>
+      <Form action="/admin/reports" className="flex flex-wrap gap-2">
+        <Select
+          name="status"
+          aria-label="Status"
+          defaultValue={filters.status}
+          className="min-w-32 flex-1 sm:w-40 sm:flex-none"
+        >
+          <option value="open">Open</option>
+          <option value="actioned">Acted on</option>
+          <option value="dismissed">Dismissed</option>
+          <option value="all">Any status</option>
+        </Select>
+        <Select
+          name="type"
+          aria-label="What was reported"
+          defaultValue={query.type ?? ""}
+          className="min-w-32 flex-1 sm:w-40 sm:flex-none"
+        >
+          <option value="">Everything</option>
+          <option value="profile">People</option>
+          <option value="message">Messages</option>
+          <option value="event">Events</option>
+        </Select>
+        <Button type="submit">Show</Button>
+      </Form>
+
+      {result.kind === "unavailable" ? (
+        <Alert>
+          Reports could not be loaded.{" "}
+          <ButtonLink href="/admin/reports">Try again</ButtonLink>
+        </Alert>
+      ) : result.queue.items.length === 0 ? (
         <EmptyState
-          title="No reports on this page"
+          title={
+            waiting ? "Nothing waiting for a decision" : "No reports match"
+          }
           action={
-            cursor ? (
-              <ButtonLink href="/admin/reports">Newest reports</ButtonLink>
-            ) : undefined
+            filters.status !== "all" && (
+              <ButtonLink href="/admin/reports?status=all" variant="secondary">
+                Show all reports
+              </ButtonLink>
+            )
           }
         >
-          Reports will appear here when submitted.
+          {waiting
+            ? "New reports from attendees show up here."
+            : "Try another status or type."}
         </EmptyState>
       ) : (
-        <table className="w-full table-fixed text-left text-sm">
-          <caption className="sr-only">Reported activity, newest first</caption>
-          <thead>
-            <tr className="border-b border-line">
-              <th scope="col" className="w-1/2 py-3 pr-2">
-                Report
-              </th>
-              <th scope="col" className="py-3 pr-2">
-                Status
-              </th>
-              <th scope="col" className="py-3">
-                Review
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.queue.items.map((report) => (
-              <tr key={report.id} className="border-b border-line">
-                <th scope="row" className="break-words py-4 pr-2 font-normal">
-                  <span className="font-semibold">{report.reason}</span>
-                  <span className="block text-muted">{report.target_type}</span>
-                  <time
-                    className="block text-xs text-muted"
-                    dateTime={report.created_at}
-                  >
-                    {new Date(report.created_at).toLocaleDateString("en-GB", {
-                      timeZone: "UTC",
-                    })}{" "}
-                    UTC
-                  </time>
-                </th>
-                <td className="py-4 pr-2">
-                  <Badge>{report.status}</Badge>
-                </td>
-                <td className="py-4">
-                  <Link
-                    className="inline-flex min-h-11 items-center font-semibold underline"
-                    href={`/admin/reports/${report.id}`}
-                    aria-label={`Review ${report.reason} report`}
-                  >
-                    Review
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="border-t border-line">
+          {result.queue.items.map((report) => (
+            <li key={report.id} className="border-b border-line">
+              <Link
+                href={`/admin/reports/${report.id}`}
+                className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-3 hover:bg-line/30"
+              >
+                <span className="min-w-0 flex-1 basis-40 break-words">
+                  <span className="font-semibold">
+                    {REPORT_REASONS[report.reason]}
+                  </span>
+                  <span className="block text-sm text-muted">
+                    {TARGET_LABELS[report.target_type]}:{" "}
+                    {report.target_type === "event"
+                      ? report.event_name || "Deleted event"
+                      : report.account_name}{" "}
+                    · <Day at={report.created_at} />
+                  </span>
+                </span>
+                <Badge>{STATUS_LABELS[report.status]}</Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
+
       <nav aria-label="Report pages" className="flex flex-wrap gap-3">
-        {cursor && (
-          <ButtonLink href="/admin/reports" variant="secondary">
-            Newest reports
+        {query.cursor && (
+          <ButtonLink
+            href={{ pathname: "/admin/reports", query: filters }}
+            variant="secondary"
+          >
+            Newest
           </ButtonLink>
         )}
-        {result.queue.next_cursor && result.queue.next_cursor !== cursor && (
+        {result.kind === "loaded" && result.queue.next_cursor && (
           <ButtonLink
-            href={`/admin/reports?cursor=${encodeURIComponent(result.queue.next_cursor)}`}
+            href={{
+              pathname: "/admin/reports",
+              query: { ...filters, cursor: result.queue.next_cursor },
+            }}
+            variant="secondary"
           >
-            Older reports
+            Next page
           </ButtonLink>
         )}
       </nav>

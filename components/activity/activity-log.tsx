@@ -194,6 +194,17 @@ export function ActivityLog({ viewer }: { viewer: LogViewer }) {
                         </Link>
                       </>
                     )}
+                  {typeof entry.detail.report_id === "string" && (
+                    <>
+                      {" · "}
+                      <Link
+                        className="underline"
+                        href={`/admin/reports/${entry.detail.report_id}`}
+                      >
+                        View report
+                      </Link>
+                    </>
+                  )}
                   {viewer === "admin" &&
                     entry.tag === "admin" &&
                     entry.event_id && (

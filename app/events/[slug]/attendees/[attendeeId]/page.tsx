@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { LINK_LABELS } from "@/app/attendee/profile/labels";
 import { Alert, Avatar, Badge, ButtonLink, Card } from "@/components/ui";
 import { ConnectAttendee } from "@/components/events/connect-attendee";
+import { ReportButton } from "@/components/safety/report-dialog";
 import { serverApi } from "@/lib/api/server";
 import { profileLinkHref } from "@/lib/connection-action";
 import { requireEventWorkspace } from "@/lib/event-workspace";
@@ -142,6 +143,16 @@ export default async function AttendeeProfilePage({
           networking={workspace.event.networking_state}
         />
       </Card>
+      {profile.attendee_id !== workspace.account.id && (
+        <ReportButton
+          label="Report this person"
+          target={{
+            type: "profile",
+            id: profile.attendee_id,
+            title: `Report ${profile.full_name}?`,
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -48,6 +48,7 @@ async function landing({
     "@/components/events/join-review": {
       JoinReview: () => React.createElement("button", null, "Confirm and join"),
     },
+    "@/components/safety/report-dialog": { ReportButton: "report-button" },
     "@/components/events/program-view": {
       ProgramView: () => React.createElement("div", null, "Event sessions"),
     },

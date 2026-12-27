@@ -2,6 +2,7 @@ import { AttendeeCard } from "@/components/events/attendee-card";
 import { redirect } from "next/navigation";
 import { Alert, ButtonLink, EmptyState } from "@/components/ui";
 import { LeaveEvent } from "@/components/events/leave-event";
+import { ReportButton } from "@/components/safety/report-dialog";
 import { serverApi } from "@/lib/api/server";
 import { requireEventWorkspace } from "@/lib/event-workspace";
 
@@ -59,7 +60,17 @@ export default async function EventWorkspace({
           ))}
         </div>
       )}
-      <LeaveEvent slug={slug} name={workspace.event.name} />
+      <div className="flex flex-wrap items-center gap-3">
+        <LeaveEvent slug={slug} name={workspace.event.name} />
+        <ReportButton
+          label="Report this event"
+          target={{
+            type: "event",
+            id: workspace.event.id,
+            title: `Report ${workspace.event.name}?`,
+          }}
+        />
+      </div>
     </div>
   );
 }

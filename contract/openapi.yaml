@@ -1376,6 +1376,11 @@ paths:
     post:
       tags: [safety]
       operationId: createReport
+      summary: Report a person, one message or an event to Trybe
+      description: >-
+        A profile the attendee can see, a message sent to them, or an event whose page opens.
+        Only administrators read reports; the person or organizer is never told. A repeat
+        while the first report is open is absorbed. 404 when the attendee cannot see the target.
       x-account: attendee
       x-milestone: M3
       requestBody:
@@ -1386,12 +1391,14 @@ paths:
               type: object
               required: [target_type, target_id, reason]
               properties:
-                target_type: { type: string, enum: [profile, conversation] }
+                target_type: { type: string, enum: [profile, message, event] }
                 target_id: { type: string, format: uuid }
-                reason: { type: string, enum: [spam, harassment, impersonation, inappropriate, other] }
+                reason: { $ref: "#/components/schemas/ReportReason" }
                 details: { type: string, maxLength: 1000 }
       responses:
         "201": { description: Report received }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/overview:
     get:
       tags: [admin]
@@ -1507,9 +1514,14 @@ paths:
     get:
       tags: [admin]
       operationId: listReports
+      summary: The moderation queue, newest first
       x-account: admin
       x-milestone: M3
-      parameters: [{ $ref: "#/components/parameters/Cursor" }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/ReportStatus" } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/ReportTarget" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
       responses:
         "200":
           description: Report queue
@@ -1531,12 +1543,18 @@ paths:
       responses:
         "200":
           description: Report detail
-          content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReportDetail" } } }
   /admin/reports/{reportId}/actions:
     parameters: [{ $ref: "#/components/parameters/ReportId" }]
     post:
       tags: [admin]
       operationId: actOnReport
+      summary: Decide on a report
+      description: >-
+        dismiss fits any report not acted on yet. warn, remove_membership and suspend apply to
+        the person reported. take_down applies to a reported event: it is the same decision as
+        in the Events section, and it answers every open report about that event. 409 when the
+        action does not fit.
       x-account: admin
       x-milestone: M3
       requestBody:
@@ -1547,12 +1565,15 @@ paths:
               type: object
               required: [action, reason]
               properties:
-                action: { type: string, enum: [dismiss, warn, remove_membership, suspend] }
-                reason: { type: string }
+                action: { type: string, enum: [dismiss, warn, remove_membership, suspend, take_down] }
+                reason: { type: string, maxLength: 1000, description: The organizer sees the reason for take_down }
       responses:
         "200":
-          description: Updated report
-          content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } }
+          description: Updated report detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReportDetail" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /admin/users:
     get:
@@ -2714,15 +2735,40 @@ components:
 
     Report:
       type: object
-      required: [id, target_type, target_id, reason, status, created_at]
+      description: Never says who reported.
+      required: [id, target_type, target_id, reason, details, status, created_at, account_id, account_name, event_id, event_name]
       properties:
         id: { type: string, format: uuid }
-        target_type: { type: string }
+        target_type: { $ref: "#/components/schemas/ReportTarget" }
         target_id: { type: string, format: uuid }
-        reason: { type: string }
+        reason: { $ref: "#/components/schemas/ReportReason" }
         details: { type: [string, "null"] }
-        status: { type: string, enum: [open, actioned, dismissed] }
+        status: { $ref: "#/components/schemas/ReportStatus" }
         created_at: { type: string, format: date-time }
+        account_id: { type: [string, "null"], format: uuid, description: The attendee reported; null for an event }
+        account_name: { type: string }
+        event_id: { type: [string, "null"], format: uuid, description: "The event reported, or where the two people met" }
+        event_name: { type: string }
+    ReportReason: { type: string, enum: [spam, scam, harassment, impersonation, inappropriate, other] }
+    ReportStatus: { type: string, enum: [open, actioned, dismissed] }
+    ReportTarget: { type: string, enum: [profile, message, event, conversation], description: conversation is only on reports from before messages could be reported one by one }
+    ReportDetail:
+      type: object
+      required: [report, message, actions]
+      properties:
+        report: { $ref: "#/components/schemas/Report" }
+        message: { type: [string, "null"], description: "The reported message as it was when reported. Nothing else in the conversation is shown" }
+        actions:
+          type: array
+          description: Decisions made on this report, newest first
+          items:
+            type: object
+            required: [action, reason, admin_name, created_at]
+            properties:
+              action: { type: string, enum: [dismiss, warn, remove_membership, suspend, take_down, put_back] }
+              reason: { type: string }
+              admin_name: { type: string }
+              created_at: { type: string, format: date-time }
     AdminUser:
       type: object
       required: [id, type, full_name, organization, status, open_reports, created_at]

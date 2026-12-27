@@ -1158,6 +1158,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Report a person, one message or an event to Trybe
+         * @description A profile the attendee can see, a message sent to them, or an event whose page opens. Only administrators read reports; the person or organizer is never told. A repeat while the first report is open is absorbed. 404 when the attendee cannot see the target.
+         */
         post: operations["createReport"];
         delete?: never;
         options?: never;
@@ -1272,6 +1276,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The moderation queue, newest first */
         get: operations["listReports"];
         put?: never;
         post?: never;
@@ -1310,6 +1315,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Decide on a report
+         * @description dismiss fits any report not acted on yet. warn, remove_membership and suspend apply to the person reported. take_down applies to a reported event: it is the same decision as in the Events section, and it answers every open report about that event. 409 when the action does not fit.
+         */
         post: operations["actOnReport"];
         delete?: never;
         options?: never;
@@ -2435,18 +2444,53 @@ export interface components {
             connected_at: string;
             other: components["schemas"]["Profile"];
         };
+        /** @description Never says who reported. */
         Report: {
             /** Format: uuid */
             id: string;
-            target_type: string;
+            target_type: components["schemas"]["ReportTarget"];
             /** Format: uuid */
             target_id: string;
-            reason: string;
-            details?: string | null;
-            /** @enum {string} */
-            status: "open" | "actioned" | "dismissed";
+            reason: components["schemas"]["ReportReason"];
+            details: string | null;
+            status: components["schemas"]["ReportStatus"];
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: uuid
+             * @description The attendee reported; null for an event
+             */
+            account_id: string | null;
+            account_name: string;
+            /**
+             * Format: uuid
+             * @description The event reported, or where the two people met
+             */
+            event_id: string | null;
+            event_name: string;
+        };
+        /** @enum {string} */
+        ReportReason: "spam" | "scam" | "harassment" | "impersonation" | "inappropriate" | "other";
+        /** @enum {string} */
+        ReportStatus: "open" | "actioned" | "dismissed";
+        /**
+         * @description conversation is only on reports from before messages could be reported one by one
+         * @enum {string}
+         */
+        ReportTarget: "profile" | "message" | "event" | "conversation";
+        ReportDetail: {
+            report: components["schemas"]["Report"];
+            /** @description The reported message as it was when reported. Nothing else in the conversation is shown */
+            message: string | null;
+            /** @description Decisions made on this report, newest first */
+            actions: {
+                /** @enum {string} */
+                action: "dismiss" | "warn" | "remove_membership" | "suspend" | "take_down" | "put_back";
+                reason: string;
+                admin_name: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
         };
         AdminUser: {
             /** Format: uuid */
@@ -4569,11 +4613,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    target_type: "profile" | "conversation";
+                    target_type: "profile" | "message" | "event";
                     /** Format: uuid */
                     target_id: string;
-                    /** @enum {string} */
-                    reason: "spam" | "harassment" | "impersonation" | "inappropriate" | "other";
+                    reason: components["schemas"]["ReportReason"];
                     details?: string;
                 };
             };
@@ -4586,6 +4629,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getAdminOverview: {
@@ -4723,7 +4768,10 @@ export interface operations {
     listReports: {
         parameters: {
             query?: {
+                status?: components["schemas"]["ReportStatus"];
+                type?: components["schemas"]["ReportTarget"];
                 cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
             };
             header?: never;
             path?: never;
@@ -4762,7 +4810,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Report"];
+                    "application/json": components["schemas"]["ReportDetail"];
                 };
             };
         };
@@ -4780,21 +4828,25 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "dismiss" | "warn" | "remove_membership" | "suspend";
+                    action: "dismiss" | "warn" | "remove_membership" | "suspend" | "take_down";
+                    /** @description The organizer sees the reason for take_down */
                     reason: string;
                 };
             };
         };
         responses: {
-            /** @description Updated report */
+            /** @description Updated report detail */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Report"];
+                    "application/json": components["schemas"]["ReportDetail"];
                 };
             };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listAdminUsers: {
