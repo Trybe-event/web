@@ -90,3 +90,16 @@ test("a finished event moves to Past and waits to be ended for 30 minutes", () =
     "2026-11-25T18:30:00.000Z",
   );
 });
+
+test("an event Trybe took down never reads as a draft", () => {
+  const down = { status: "draft", taken_down: true };
+  assert.equal(eventListTab(down), "published");
+  assert.equal(
+    JSON.stringify(lifecycleStatuses(down)),
+    '[{"label":"Event","value":"Taken down by Trybe"}]',
+  );
+  assert.equal(
+    lifecycleStatuses({ status: "draft", takedown_reason: "Spam" }).length,
+    1,
+  );
+});

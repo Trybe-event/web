@@ -52,6 +52,8 @@ const KIND_LABELS: Record<Schemas["Notification"]["kind"], string> = {
   checkin_milestone: "Check-ins",
   question_asked: "Questions",
   report_received: "Reports",
+  event_taken_down: "Event taken down",
+  event_put_back: "Event is back",
 };
 
 const EMPTY: Record<Workspace, string> = {

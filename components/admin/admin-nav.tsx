@@ -1,6 +1,12 @@
 "use client";
 
-import { Activity, Flag, LayoutDashboard, Users } from "lucide-react";
+import {
+  Activity,
+  CalendarDays,
+  Flag,
+  LayoutDashboard,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +15,7 @@ import { usePathname } from "next/navigation";
 const SECTIONS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
   { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Events", href: "/admin/events", icon: CalendarDays },
   { label: "Reports", href: "/admin/reports", icon: Flag },
   { label: "Activity", href: "/admin/activity", icon: Activity },
 ] as const;

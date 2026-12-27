@@ -163,50 +163,76 @@ test("an uncertain moderation response requires reload instead of another submis
   assert.equal(access.refreshes(), 0);
 });
 
-function accountHarness(status, response) {
+// Renders a decision button through the ReasonAction dialog it hands its props to.
+function reasonHarness(name, file, props, response) {
   const slots = [];
   let index = 0;
   const calls = [];
-  const { AccountAction } = loadModule(
-    "../app/admin/(workspace)/users/[accountId]/account-action.tsx",
-    {
-      react: {
-        useState(initial) {
-          const slot = index++;
-          if (!(slot in slots)) slots[slot] = initial;
-          return [slots[slot], (value) => (slots[slot] = value)];
-        },
-      },
-      "next/navigation": {
-        useRouter: () => ({ refresh: () => calls.push("refresh") }),
-      },
-      "@/components/ui": Object.fromEntries(
-        ["Alert", "Button", "Dialog", "Field", "Textarea"].map((n) => [n, n]),
-      ),
-      "@/lib/api/client": {
-        api: {
-          POST: async (path, options) => {
-            calls.push(options.body);
-            return response;
-          },
-        },
-        errorMessage: (error, fallback) => error?.message ?? fallback,
-        fieldErrors: () => ({}),
+  const shared = {
+    react: {
+      useState(initial) {
+        const slot = index++;
+        if (!(slot in slots)) slots[slot] = initial;
+        return [slots[slot], (value) => (slots[slot] = value)];
       },
     },
+    "next/navigation": {
+      useRouter: () => ({ refresh: () => calls.push("refresh") }),
+    },
+    "@/components/ui": Object.fromEntries(
+      ["Alert", "Button", "Dialog", "Field", "Textarea"].map((n) => [n, n]),
+    ),
+    "@/lib/api/client": {
+      api: {
+        POST: async (path, options) => {
+          calls.push(options.body);
+          return response;
+        },
+      },
+      errorMessage: (error, fallback) => error?.message ?? fallback,
+      fieldErrors: () => ({}),
+    },
+  };
+  const { ReasonAction } = loadModule(
+    "../components/admin/reason-action.tsx",
+    shared,
   );
-  const render = () => {
+  const wrapper = loadModule(file, {
+    ...shared,
+    "@/components/admin/reason-action": { ReasonAction: "ReasonAction" },
+  })[name];
+  const outer = () => {
     index = 0;
-    return AccountAction({
-      user: { id: "u1", type: "attendee", full_name: "Tomi", status },
-    });
+    return wrapper(props);
+  };
+  const render = () => {
+    const tree = outer();
+    const dialog =
+      tree.type === "ReasonAction" ? tree : find(tree, "ReasonAction");
+    return ReasonAction(dialog.props);
   };
   const submit = () =>
     find(render(), "form").props.onSubmit({ preventDefault() {} });
   const write = (value) =>
     find(render(), "Textarea").props.onChange({ target: { value } });
-  return { calls, render, submit, write };
+  return { calls, outer, render, submit, write };
 }
+
+const accountHarness = (status, response) =>
+  reasonHarness(
+    "AccountAction",
+    "../app/admin/(workspace)/users/[accountId]/account-action.tsx",
+    { user: { id: "u1", type: "attendee", full_name: "Tomi", status } },
+    response,
+  );
+
+const eventHarness = (event, canFeature = false) =>
+  reasonHarness(
+    "EventActions",
+    "../app/admin/(workspace)/events/[eventId]/event-actions.tsx",
+    { event: { id: "e1", name: "DevFest", ...event }, canFeature },
+    { response: { ok: true } },
+  );
 
 test("an account is suspended or restored only with a reason", async () => {
   for (const [status, action] of [
@@ -236,4 +262,34 @@ test("a refused account action says why and reloads the account", async () => {
     find(access.render(), "Alert", "This account is already suspended."),
   );
   assert.equal(access.calls.at(-1), "refresh");
+});
+
+test("an event is taken down or put back only with a reason", async () => {
+  for (const [status, action] of [
+    ["published", "take_down"],
+    ["taken_down", "put_back"],
+  ]) {
+    const access = eventHarness({ status });
+    await access.submit();
+    assert.equal(access.calls.length, 0);
+    access.write("Checked");
+    await access.submit();
+    assert.equal(
+      JSON.stringify(access.calls),
+      JSON.stringify([{ action, reason: "Checked" }, "refresh"]),
+    );
+  }
+});
+
+test("featuring is offered only when it can work, and needs no reason", async () => {
+  assert.equal(
+    find(eventHarness({ status: "ended" }).outer(), "Button", "Feature"),
+    undefined,
+  );
+  const off = eventHarness({ status: "published" }, true);
+  await find(off.outer(), "Button", "Feature").props.onClick();
+  assert.equal(JSON.stringify(off.calls), '[{"action":"feature"},"refresh"]');
+  const on = eventHarness({ status: "published", featured: true });
+  await find(on.outer(), "Button", "Stop featuring").props.onClick();
+  assert.equal(JSON.stringify(on.calls), '[{"action":"unfeature"},"refresh"]');
 });

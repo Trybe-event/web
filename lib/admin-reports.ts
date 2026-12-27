@@ -39,11 +39,16 @@ export const REPORT_ACTIONS: Record<
   },
 };
 
-// Past tense, for the record of decisions about an account.
-export const DECISION_LABELS: Record<ReportAction | "restore", string> = {
+// Past tense, for the record of decisions about an account or an event.
+export const DECISION_LABELS: Record<
+  ReportAction | "restore" | "take_down" | "put_back",
+  string
+> = {
   dismiss: "Dismissed a report",
   warn: "Recorded a warning",
   remove_membership: "Removed from an event",
   suspend: "Suspended",
   restore: "Restored",
+  take_down: "Taken down",
+  put_back: "Put back",
 };

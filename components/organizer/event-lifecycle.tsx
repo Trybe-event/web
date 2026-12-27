@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Card, Dialog, Field } from "@/components/ui";
 import { api, errorMessage, fieldErrors, type Schemas } from "@/lib/api/client";
 import {
+  isDraft,
   networkingWindowSchema,
   type NetworkingWindow,
 } from "@/lib/event-lifecycle";
@@ -141,7 +142,7 @@ export function EventLifecycle({ event }: { event: Schemas["Event"] }) {
       >
         {current.status === "ended" ? "Event ended" : "End event"}
       </Button>
-      {current.status === "draft" && (
+      {isDraft(current) && (
         <p className="text-sm text-muted">
           Publish this event before marking it as ended.
         </p>

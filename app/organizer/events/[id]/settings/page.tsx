@@ -3,6 +3,7 @@ import { Card } from "@/components/ui";
 import { EventLifecycle } from "@/components/organizer/event-lifecycle";
 import { DeleteDraft } from "@/components/organizer/delete-draft";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { isDraft } from "@/lib/event-lifecycle";
 export const metadata: Metadata = { title: "Event settings" };
 export default async function EventSettingsPage({
   params,
@@ -24,7 +25,7 @@ export default async function EventSettingsPage({
         </div>
       </header>
       <EventLifecycle key={event.updated_at} event={event} />
-      {event.status === "draft" && (
+      {isDraft(event) && (
         <Card className="space-y-3">
           <h2>Delete draft</h2>
           <p className="text-sm text-muted">

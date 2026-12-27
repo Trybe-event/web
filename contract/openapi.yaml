@@ -1625,6 +1625,75 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /admin/events:
+    get:
+      tags: [admin]
+      operationId: listAdminEvents
+      summary: Search published, ended and taken-down events
+      description: Newest published first. An organizer's unpublished drafts are never listed.
+      x-account: admin
+      x-milestone: V2-3
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Part of an event or organization name, in any case" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AdminEventStatus" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminEvent" } }
+                  next_cursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
+  /admin/events/{eventId}:
+    parameters: [{ $ref: "#/components/parameters/EventId" }]
+    get:
+      tags: [admin]
+      operationId: getAdminEvent
+      summary: One event, its public content, the reports made at it and every decision
+      x-account: admin
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Event detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminEventDetail" } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/events/{eventId}/actions:
+    parameters: [{ $ref: "#/components/parameters/EventId" }]
+    post:
+      tags: [admin]
+      operationId: actOnAdminEvent
+      summary: Take an event down, put it back, or feature it
+      description: >-
+        Taking an event down hides its page and stops registration, passes, check-in,
+        networking, updates and emails. The organizer is notified and sees the reason; they
+        can edit the event but not publish, end or delete it. Putting it back restores it with
+        the same link and attendees. A featured event leads the public listing until it ends.
+        409 when the action does not fit the event's state.
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [take_down, put_back, feature, unfeature] }
+                reason: { type: string, maxLength: 1000, description: Required to take down or put back }
+      responses:
+        "200":
+          description: Updated event detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminEventDetail" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   # ------------------------------------------------------------------ notifications
   /notifications:
@@ -2170,6 +2239,7 @@ components:
             networking_state: { $ref: "#/components/schemas/WindowState" }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+            takedown_reason: { type: [string, "null"], description: "Why Trybe took the event down. While set, status is draft and the organizer cannot publish or delete it" }
     WindowState: { type: string, enum: [not_open, open, closed] }
     PublicEvent:
       type: object
@@ -2224,6 +2294,7 @@ components:
         approval_required: { type: boolean, description: Registrations wait for the organizer's approval }
         state: { type: string, enum: [upcoming, ongoing, ended], description: Where the event is in time }
         pricing: { type: string, enum: [free, paid], description: "free until the event sells paid tickets (V2-4)" }
+        featured: { type: boolean, description: Trybe picked the event; it leads the listing until it ends }
     OrganizerEventSummary:
       type: object
       required: [id, name, status, registrations]
@@ -2239,6 +2310,7 @@ components:
         registrations: { type: integer }
         registration_state: { $ref: "#/components/schemas/WindowState" }
         networking_state: { $ref: "#/components/schemas/WindowState" }
+        taken_down: { type: boolean, description: Trybe took the event down; its status is draft until it is put back }
 
     Speaker:
       type: object
@@ -2680,9 +2752,52 @@ components:
               admin_name: { type: string }
               created_at: { type: string, format: date-time }
 
+    AdminEventStatus: { type: string, enum: [published, ended, taken_down] }
+    AdminEvent:
+      type: object
+      required: [id, slug, name, organizer_id, organizer_name, organization, status, visibility, starts_at, ends_at, timezone, published_at, featured, registrations, open_reports]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        organizer_id: { type: string, format: uuid }
+        organizer_name: { type: string }
+        organization: { type: string }
+        status: { $ref: "#/components/schemas/AdminEventStatus" }
+        visibility: { type: string, enum: [public, private] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        timezone: { type: string }
+        published_at: { type: string, format: date-time }
+        featured: { type: boolean }
+        registrations: { type: integer }
+        open_reports: { type: integer, description: Open reports between people at this event }
+    AdminEventDetail:
+      type: object
+      required: [event, summary, description, venue_name, venue_address, attendance_url, image_url, reports, actions]
+      properties:
+        event: { $ref: "#/components/schemas/AdminEvent" }
+        summary: { type: string }
+        description: { type: string }
+        venue_name: { type: [string, "null"] }
+        venue_address: { type: [string, "null"] }
+        attendance_url: { type: [string, "null"] }
+        image_url: { type: [string, "null"], description: Short-lived view URL }
+        reports: { type: array, description: The newest 50 reports made at the event, items: { $ref: "#/components/schemas/Report" } }
+        actions:
+          type: array
+          description: The newest 50 decisions to take the event down or put it back
+          items:
+            type: object
+            required: [action, reason, admin_name, created_at]
+            properties:
+              action: { type: string, enum: [take_down, put_back] }
+              reason: { type: string }
+              admin_name: { type: string }
+              created_at: { type: string, format: date-time }
     NotificationKind:
       type: string
-      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received]
+      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received, event_taken_down, event_put_back]
       description: |
         question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
         The rest have no preference switch, and their text gives any number:
@@ -2692,6 +2807,7 @@ components:
         - checkin_milestone: the same steps for one event day's check-ins.
         - question_asked: to the organizer for new attendee questions (subject_id the newest), merged per event while unread.
         - report_received: to administrators for new safety reports (subject_id the newest), merged while unread.
+        - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
     Notification:
       type: object
       required: [id, kind, created_at, read]

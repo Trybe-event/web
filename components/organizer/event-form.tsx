@@ -37,6 +37,7 @@ import {
 } from "@/lib/event-form";
 import { ProgramBuilder } from "./program-builder";
 import { EventEditorContext } from "./event-editor-context";
+import { isDraft } from "@/lib/event-lifecycle";
 
 export function EventForm({
   eventId,
@@ -67,7 +68,7 @@ export function EventForm({
   const advancingLock = useRef(false);
   const [event, setEvent] = useState<Schemas["Event"]>();
   const [activeStage, setActiveStage] = useState(0);
-  const published = Boolean(event && event.status !== "draft");
+  const published = Boolean(event && !isDraft(event));
   const STAGES = published ? publishedEventSetupSteps : eventSetupSteps;
   const fieldStep = (name: string) => eventFieldStage(name, published);
   const stageErrors = (values: EventDraft, stage: number) =>
@@ -128,11 +129,11 @@ export function EventForm({
         setEvent(result.data);
         setActiveStage(
           requestedStep.current === "experience"
-            ? result.data.status === "draft"
+            ? isDraft(result.data)
               ? 3
               : 4
             : requestedStep.current === "page"
-              ? result.data.status === "draft"
+              ? isDraft(result.data)
                 ? 4
                 : 7
               : 0,
@@ -384,7 +385,7 @@ export function EventForm({
                   Save now
                 </Button>
                 <span className="text-xs text-muted">
-                  {event.status === "draft"
+                  {isDraft(event)
                     ? "Draft. Only you can see it."
                     : "Editing this event keeps its existing link and QR."}
                 </span>
@@ -504,7 +505,7 @@ export function EventForm({
             </div>
             <div className="p-4">
               <span className="text-xs text-muted">
-                {event.status === "draft"
+                {isDraft(event)
                   ? "Draft"
                   : event.status === "published"
                     ? "Published"

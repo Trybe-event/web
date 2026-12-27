@@ -104,6 +104,14 @@ export function describe(entry: ActivityEntry): {
       return { title: "Suspended an account", meta: text(d, "reason") };
     case "admin.restore":
       return { title: "Restored an account", meta: text(d, "reason") };
+    case "admin.take_down":
+      return { title: `Trybe took down ${event}`, meta: text(d, "reason") };
+    case "admin.put_back":
+      return { title: `Trybe put back ${event}`, meta: text(d, "reason") };
+    case "admin.feature":
+      return { title: `Trybe featured ${event}` };
+    case "admin.unfeature":
+      return { title: `Trybe stopped featuring ${event}` };
     case "admin.two_step_reset":
       return { title: "Two-step verification reset" };
     case "system.error":

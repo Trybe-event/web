@@ -202,6 +202,9 @@ export async function DiscoverEvents({
               <li key={event.id}>
                 <Card className="flex h-full flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
+                    {event.featured && event.state !== "ended" && (
+                      <Badge tone="success">Featured</Badge>
+                    )}
                     {event.state === "ended" ? (
                       <Badge>Ended</Badge>
                     ) : event.state === "ongoing" ? (

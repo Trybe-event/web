@@ -14,6 +14,7 @@ import { localEventTime } from "@/lib/event-time";
 import { useEventEditor } from "./event-editor-context";
 import { DraftTimeField } from "./event-fields";
 import { RegistrationPolicyFields } from "./event-setup-panels";
+import { isDraft } from "@/lib/event-lifecycle";
 
 type Review = { event: Schemas["Event"]; program: Schemas["Program"] };
 const labels: Record<keyof EventDraft, string> = {
@@ -315,11 +316,12 @@ export function EventSettings({
             disabled={
               hasUnfinishedEdits ||
               review.event.status === "ended" ||
+              Boolean(review.event.takedown_reason) ||
               Boolean(publishedEvent)
             }
             onClick={() => void perform(true)}
           >
-            {review.event.status === "draft"
+            {isDraft(review.event)
               ? "Publish event and get your link"
               : "Confirm and open event management"}
           </Button>
