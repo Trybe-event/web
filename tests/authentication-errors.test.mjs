@@ -123,7 +123,8 @@ test("sign-in failures never reveal whether the email exists or which part was w
     });
     assert.equal(signInFailure(detail).message, SIGN_IN_FAILED, code);
   }
-  assert.equal(SIGN_IN_FAILED, "Incorrect email or password.");
+  // The same words for every failure, so they may not say which part was wrong.
+  assert.doesNotMatch(SIGN_IN_FAILED, /incorrect|not found|this email/i);
   // Unknown failures are hidden too; only the rate limit keeps its own advice.
   assert.equal(signInFailure({ message: "boom" }).message, SIGN_IN_FAILED);
   assert.match(
