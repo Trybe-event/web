@@ -26,7 +26,7 @@ export function actionList(action: ConnectionAction): RequestList {
 
 export function actionLabel(action: ConnectionAction): string {
   if (action === "accept") return "Accept";
-  if (action === "reject") return "Reject";
+  if (action === "reject") return "Decline";
   return "Cancel request";
 }
 

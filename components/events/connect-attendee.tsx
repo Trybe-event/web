@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Badge, Button, Field, Textarea } from "@/components/ui";
 import { api, errorMessage, type Schemas } from "@/lib/api/client";
 import { connectionAction } from "@/lib/connection-action";
+import { connectionsChanged } from "@/lib/live-events";
 
 export function ConnectAttendee({
   profile,
@@ -93,6 +94,7 @@ export function ConnectAttendee({
         );
         setRequestId(undefined);
       }
+      connectionsChanged();
       router.refresh();
     } catch (error) {
       setFailure(

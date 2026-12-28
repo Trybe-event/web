@@ -21,6 +21,8 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { api, errorMessage, type Schemas } from "@/lib/api/client";
+import { connectionsChanged } from "@/lib/live-events";
+import { useConnectionsLive } from "@/lib/use-connections-live";
 import {
   connectionsAt,
   requestsAt,
@@ -72,6 +74,13 @@ type Retry =
   | { kind: "connection"; connection: Connection };
 
 const EMPTY_SLUGS = new Map<string, string>();
+
+const INTRO = {
+  all: "Answer requests from people at your events, or see who you're already connected with.",
+  connections: "People you've connected with at your events.",
+  requests:
+    "Answer requests from people at your events, or check the ones you sent.",
+};
 
 // The lists come straight from the API: GET /me/connection-requests (incoming and
 // outgoing) and GET /me/connections. The page never derives a connection from a
@@ -146,12 +155,26 @@ export function ConnectionsTabs({
     return result.error;
   }, [scope]);
 
+  const reload = useCallback(async () => {
+    const [requestFailure, connectionFailure] = await Promise.all([
+      loadRequests(),
+      loadConnections(),
+    ]);
+    setLoadFailure(requestFailure ?? connectionFailure);
+  }, [loadRequests, loadConnections]);
+
+  // An action on this page reloads the lists itself when it finishes.
+  useConnectionsLive(
+    useCallback(() => {
+      if (!mutationPending.current) void reload();
+    }, [reload]),
+  );
+
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const [requestFailure, connectionFailure] = await Promise.all([
-        loadRequests(),
-        loadConnections(),
+      await Promise.all([
+        reload(),
         // Memberships only supply the slug a profile link needs; without them the
         // cards simply carry no link, so this failure isn't a page failure.
         api
@@ -163,23 +186,17 @@ export function ConnectionsTabs({
             if (active) setSlugByEventId(EMPTY_SLUGS);
           }),
       ]);
-      if (!active) return;
-      setLoadFailure(requestFailure ?? connectionFailure);
-      setLoading(false);
+      if (active) setLoading(false);
     };
     void load();
     return () => {
       active = false;
     };
-  }, [loadRequests, loadConnections]);
+  }, [reload]);
 
   async function refreshLists() {
     setLoading(true);
-    const [requestFailure, connectionFailure] = await Promise.all([
-      loadRequests(),
-      loadConnections(),
-    ]);
-    setLoadFailure(requestFailure ?? connectionFailure);
+    await reload();
     setLoading(false);
   }
 
@@ -221,13 +238,7 @@ export function ConnectionsTabs({
         });
         if (retryable(status)) setRetry({ kind: "request", request, action });
         // A conflict means someone else decided first: show the server's state.
-        if (conflict(failure, status)) {
-          const [requestFailure, connectionFailure] = await Promise.all([
-            loadRequests(),
-            loadConnections(),
-          ]);
-          setLoadFailure(requestFailure ?? connectionFailure);
-        }
+        if (conflict(failure, status)) await reload();
         return;
       }
 
@@ -238,6 +249,7 @@ export function ConnectionsTabs({
         : null;
       const requestFailure = await loadRequests();
       setLoadFailure(requestFailure ?? connectionFailure);
+      connectionsChanged();
       setNotice({
         tone: "success",
         message: actionSuccessMessage(action, request.other.full_name),
@@ -378,10 +390,7 @@ export function ConnectionsTabs({
           {mode === "connections" ? "Connections" : "Connection requests"}
         </h2>
       )}
-      <p className="mt-2 text-muted">
-        Answer requests from people at your events, or see who you&apos;re
-        already connected with.
-      </p>
+      <p className="mt-2 text-muted">{INTRO[mode]}</p>
 
       {loadFailure && (
         <div className="mt-6">
