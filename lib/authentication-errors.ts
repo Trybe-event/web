@@ -60,7 +60,8 @@ export function authenticationErrorDetail(
 
 // One answer for every sign-in that fails on the credentials, so the form never says
 // whether an email has an account, which part was wrong, or what kind of account it is.
-export const SIGN_IN_FAILED = "Incorrect email or password.";
+export const SIGN_IN_FAILED =
+  "We couldn't sign you in here. Check your email and password, and that you're on the right page: each email works with one kind of Trybe account.";
 
 const signInCredentialCodes = new Set([
   "form_identifier_not_found",

@@ -204,6 +204,8 @@ const authDependencies = {
     useSignIn: () => ({ signIn: {}, errors: { fields: {} } }),
     useSignUp: () => ({ signUp: {}, errors: { fields: {} } }),
   },
+  "next/navigation": { useSearchParams: () => new URLSearchParams() },
+  "@/lib/routes": compile("../lib/routes.ts"),
   "@/lib/account": compile("../lib/account.ts"),
   "@/components/ui": ui,
   "@/lib/auth-flow": compile("../lib/auth-flow.ts"),
@@ -313,6 +315,28 @@ test("both account types share six numeric boxes for every code verification ste
       assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""/);
     }
   }
+});
+
+test("a refused sign-in still says so after signing out reloads the page", () => {
+  const page = (query) => {
+    const { AuthForm: SignIn } = compile("../components/auth/auth-form.tsx", {
+      ...authDependencies,
+      "next/navigation": { useSearchParams: () => new URLSearchParams(query) },
+    });
+    return renderToStaticMarkup(
+      React.createElement(SignIn, { type: "attendee", mode: "sign-in" }),
+    );
+  };
+  assert.match(page("refused=1"), /sign you in here/);
+  assert.doesNotMatch(page(""), /sign you in here/);
+  // The other half: signing out leads to that address.
+  assert.match(
+    readFileSync(
+      new URL("../components/auth/auth-form.tsx", import.meta.url),
+      "utf8",
+    ),
+    /signOut\(\{\s*redirectUrl: withEventParam\(\s*`\$\{workspaceRoute\}\/sign-in\?refused=1`/,
+  );
 });
 
 test("only organizer signup collects business details; both signup types show the policy notice", () => {

@@ -2,6 +2,7 @@
 
 import { useAuth, useSignIn, useSignUp } from "@clerk/nextjs";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -20,6 +21,7 @@ import {
   verificationCodeSchema,
 } from "@/lib/verification-code";
 import { authenticationDestination, signInStep } from "@/lib/auth-flow";
+import { withEventParam } from "@/lib/routes";
 import { newPasswordSchema } from "@/lib/password-policy";
 import {
   assertAuthenticationSucceeded,
@@ -86,7 +88,10 @@ export function AuthForm({
   const [isAuthenticationPending, setAuthenticationPending] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsError, setTermsError] = useState("");
-  const [authenticationError, setAuthenticationError] = useState("");
+  const refused = useSearchParams().has("refused");
+  const [authenticationError, setAuthenticationError] = useState(
+    refused ? SIGN_IN_FAILED : "",
+  );
   const [verificationNotice, setVerificationNotice] = useState("");
   const [isPasswordVisible, setPasswordVisible] = useState(false);
   const credentialsForm = useForm<z.infer<typeof credentialsSchema>>({
@@ -172,7 +177,13 @@ export function AuthForm({
       !signingUp &&
       !(await signedInAs(type, () => getToken({ skipCache: true })))
     ) {
-      await signOut();
+      // Signing out reloads the page and would lose the answer, so the address carries it.
+      await signOut({
+        redirectUrl: withEventParam(
+          `${workspaceRoute}/sign-in?refused=1`,
+          eventSlug,
+        ),
+      });
       throw new AuthenticationActionError({ message: SIGN_IN_FAILED });
     }
     if (destination) window.location.assign(destination);
