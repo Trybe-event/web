@@ -41,6 +41,7 @@ function sessionHarness({
       workspacePath: (type) => `/${type}`,
     },
     "./auth-config": { authConfigured: () => true },
+    "./team": { hasRole: (account, least) => account.role === least },
   };
   const compiledModule = { exports: {} };
   const execute = vm.runInNewContext(
@@ -137,4 +138,13 @@ test("operator-provisioned administrators are recognized but cannot enter attend
       harness.session.requireAccount(workspace),
       /redirect:\/admin/,
     );
+});
+
+test("a teammate whose role is too low is sent back to the event list", () => {
+  const { session } = sessionHarness({});
+  session.requireRole({ role: "owner" }, "owner");
+  assert.throws(
+    () => session.requireRole({ role: "admin" }, "owner"),
+    /redirect:\/organizer$/,
+  );
 });

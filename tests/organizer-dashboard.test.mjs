@@ -132,7 +132,9 @@ test("dashboard shows all event statuses without aggregate metrics, trend querie
       { date: "2026-10-16", registrations: 4 },
     ],
   });
-  const rendered = await html(await harness.dashboard.OrganizerDashboard());
+  const rendered = await html(
+    await harness.dashboard.OrganizerDashboard({ canEdit: true }),
+  );
   for (const label of ["Draft", "Published", "Ended"])
     assert.ok(rendered.includes(label), label);
   assert.doesNotMatch(
@@ -153,12 +155,16 @@ test("dashboard shows all event statuses without aggregate metrics, trend querie
 
 test("empty and failed requests remain distinct, without fabricated zero totals on failure", async () => {
   const empty = dashboardHarness();
-  const emptyHtml = await html(await empty.dashboard.OrganizerDashboard());
+  const emptyHtml = await html(
+    await empty.dashboard.OrganizerDashboard({ canEdit: true }),
+  );
   assert.ok(emptyHtml.includes("No events found"));
   assert.ok(emptyHtml.includes("Upcoming"));
   assert.equal(empty.requests.length, 1);
   const failure = dashboardHarness({ failure: true });
-  const failureHtml = await html(await failure.dashboard.OrganizerDashboard());
+  const failureHtml = await html(
+    await failure.dashboard.OrganizerDashboard({ canEdit: true }),
+  );
   assert.ok(failureHtml.includes("could not be loaded"));
   assert.ok(failureHtml.includes("Try again"));
   assert.ok(!failureHtml.includes("Total registrations"));
@@ -210,9 +216,10 @@ test("organizer page calls the account guard before rendering dashboard and unav
             throw new Error(`redirect:${scenario}`);
           return scenario === "unavailable"
             ? { unavailable: true }
-            : { account: { full_name: "Test Host" } };
+            : { account: { full_name: "Test Host", role: "owner" } };
         },
       },
+      "@/lib/team": compile("../lib/team.ts"),
       "@/components/auth/workspace": {
         WorkspaceShell: ({ children }) =>
           React.createElement("main", null, children),
@@ -263,10 +270,17 @@ test("covers stay cropped in a fixed thumbnail column and only drafts offer dele
       },
     ],
   });
-  const rendered = await html(await harness.dashboard.OrganizerDashboard());
+  const rendered = await html(
+    await harness.dashboard.OrganizerDashboard({ canEdit: true }),
+  );
   assert.ok(rendered.includes('src="https://storage.example.test/event.jpg"'));
   assert.ok(rendered.includes('class="object-cover"'));
   assert.ok(rendered.includes("grid-cols-[5rem_minmax(0,1fr)]"));
   assert.equal((rendered.match(/Delete draft/g) || []).length, 1);
+  const viewer = await html(
+    await harness.dashboard.OrganizerDashboard({ canEdit: false }),
+  );
+  assert.doesNotMatch(viewer, /Delete draft|\/edit"/);
+  assert.ok(viewer.includes('href="/organizer/events/draft-one"'));
   assert.ok(rendered.includes("No event cover"));
 });

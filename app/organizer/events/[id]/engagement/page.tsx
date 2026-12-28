@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { OrganizerEngagement } from "@/components/engagement";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Updates & Q&A" };
 
@@ -12,6 +13,7 @@ export default async function EngagementPage({
   const { id } = await params;
   const owned = await loadOwnedEvent(id);
   if (!owned) return null;
+  requireRole(owned.account, "admin");
   return (
     <div className="space-y-5">
       <section className="organizer-section-heading">

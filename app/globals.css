@@ -1802,18 +1802,6 @@ em {
 .organizer-settings-fields input {
   font-size: 12px;
 }
-.organizer-team-owner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  align-items: center;
-  padding-block: 18px;
-  font-size: 12px;
-}
-.organizer-team-owner span {
-  color: var(--muted);
-  font-size: 11px;
-}
 .organizer-settings-support {
   display: flex;
   align-items: center;

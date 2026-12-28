@@ -18,7 +18,13 @@ function when(iso: string) {
 // The event report: request a PDF, which is built in the background and emailed, and
 // download the ones made in the last 30 days. While one is being prepared the list
 // refreshes every few seconds.
-export function EventReport({ eventId }: { eventId: string }) {
+export function EventReport({
+  eventId,
+  canRequest,
+}: {
+  eventId: string;
+  canRequest: boolean;
+}) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "danger";
@@ -65,7 +71,7 @@ export function EventReport({ eventId }: { eventId: string }) {
       if (data) {
         setNotice({
           tone: "success",
-          text: "Your report is being prepared. We will email it to you as a PDF, and it will appear below.",
+          text: "Your report is being prepared. We will email it to the business owner as a PDF, and it will appear below.",
         });
         await load();
       } else setNotice({ tone: "danger", text: errorMessage(error) });
@@ -82,18 +88,21 @@ export function EventReport({ eventId }: { eventId: string }) {
         <div>
           <h2 className="text-lg font-bold">Event report</h2>
           <p className="mt-1 text-sm text-muted">
-            A PDF of these figures, with an explanation of each section. It is
-            emailed to you and kept here for 30 days.
+            {canRequest
+              ? "A PDF of these figures, with an explanation of each section. It is emailed to the business owner and kept here for 30 days."
+              : "PDFs of these figures, kept here for 30 days. An admin can request a new one."}
           </p>
         </div>
-        <Button
-          onClick={() => void request()}
-          loading={busy}
-          disabled={preparing}
-        >
-          <FileText size={16} aria-hidden="true" />
-          {preparing ? "Preparing report" : "Request event report"}
-        </Button>
+        {canRequest && (
+          <Button
+            onClick={() => void request()}
+            loading={busy}
+            disabled={preparing}
+          >
+            <FileText size={16} aria-hidden="true" />
+            {preparing ? "Preparing report" : "Request event report"}
+          </Button>
+        )}
       </div>
       <div aria-live="polite">
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}

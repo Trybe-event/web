@@ -5,6 +5,7 @@ import {
   loadOrganizerEvents,
   loadRegistrationTrend,
 } from "@/lib/organizer-dashboard";
+import { hasRole } from "@/lib/team";
 export const metadata: Metadata = { title: "Event overview" };
 export default async function EventOverviewPage({
   params,
@@ -22,6 +23,7 @@ export default async function EventOverviewPage({
   return (
     <EventOverview
       event={owned.event}
+      canEdit={hasRole(owned.account, "admin")}
       summary={events?.find((event) => event.id === id) || null}
       program={program}
       trend={trend}

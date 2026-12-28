@@ -21,7 +21,7 @@ import {
   verificationCodeSchema,
 } from "@/lib/verification-code";
 import { authenticationDestination, signInStep } from "@/lib/auth-flow";
-import { withEventParam } from "@/lib/routes";
+import { withEventParam, withTeamParam } from "@/lib/routes";
 import { newPasswordSchema } from "@/lib/password-policy";
 import {
   assertAuthenticationSucceeded,
@@ -51,17 +51,24 @@ type Step =
 // An event in the query (web#7, web#8) is carried into the destination, so an
 // attendee signing in from an event page returns to that event.
 type AuthFormProps =
-  | { type: AccountType; mode: "sign-in" | "sign-up"; eventSlug?: string }
-  | { type: "admin"; mode: "sign-in"; eventSlug?: never };
+  | {
+      type: AccountType;
+      mode: "sign-in" | "sign-up";
+      eventSlug?: string;
+      inviteId?: string;
+    }
+  | { type: "admin"; mode: "sign-in"; eventSlug?: never; inviteId?: never };
 
 export function AuthForm({
   type,
   mode,
   eventSlug,
+  inviteId,
   introduction,
 }: AuthFormProps & { introduction?: ReactNode }) {
   const workspaceRoute = workspacePath(type);
-  const isOrganizerSignup = type === "organizer" && mode === "sign-up";
+  const isOrganizerSignup =
+    type === "organizer" && mode === "sign-up" && !inviteId;
   const credentialsSchema = authenticationCredentialsSchema(
     isOrganizerSignup,
     mode === "sign-up",
@@ -166,6 +173,7 @@ export function AuthForm({
               signingUp,
               Boolean(session?.currentTask),
               eventSlug,
+              inviteId,
             ),
           );
         },
@@ -179,9 +187,9 @@ export function AuthForm({
     ) {
       // Signing out reloads the page and would lose the answer, so the address carries it.
       await signOut({
-        redirectUrl: withEventParam(
-          `${workspaceRoute}/sign-in?refused=1`,
-          eventSlug,
+        redirectUrl: withTeamParam(
+          withEventParam(`${workspaceRoute}/sign-in?refused=1`, eventSlug),
+          inviteId,
         ),
       });
       throw new AuthenticationActionError({ message: SIGN_IN_FAILED });

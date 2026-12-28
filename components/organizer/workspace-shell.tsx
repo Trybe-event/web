@@ -19,6 +19,7 @@ import {
   Sparkles,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -29,15 +30,63 @@ import { BrandMark } from "@/components/brand-mark";
 import { SignOut } from "@/components/auth/sign-out";
 import { ThemeToggle } from "@/components/auth/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { hasRole, ROLE_LABELS, type OrganizerRole } from "@/lib/team";
+
+// The least role that can open each page. The API enforces the same rules.
+const workspaceSections: {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  least: OrganizerRole;
+}[] = [
+  {
+    label: "My events",
+    href: "/organizer",
+    icon: CalendarDays,
+    least: "viewer",
+  },
+  {
+    label: "Analytics",
+    href: "/organizer/analytics",
+    icon: BarChart3,
+    least: "viewer",
+  },
+  {
+    label: "Activity",
+    href: "/organizer/activity",
+    icon: Activity,
+    least: "owner",
+  },
+  {
+    label: "Audience",
+    href: "/organizer/audience",
+    icon: Users,
+    least: "admin",
+  },
+  {
+    label: "Payments",
+    href: "/organizer/payments",
+    icon: CreditCard,
+    least: "owner",
+  },
+  {
+    label: "Settings",
+    href: "/organizer/settings",
+    icon: Settings,
+    least: "viewer",
+  },
+];
 
 export function OrganizerWorkspaceShell({
   businessName,
-  ownerName,
+  personName,
+  role,
   event,
   children,
 }: {
   businessName: string;
-  ownerName: string;
+  personName: string;
+  role?: OrganizerRole;
   event?: {
     id: string;
     name?: string | null;
@@ -56,20 +105,59 @@ export function OrganizerWorkspaceShell({
   const eventRoot = event
     ? `/organizer/events/${encodeURIComponent(event.id)}`
     : "";
-  const eventSections = [
-    { label: "Overview", href: eventRoot, icon: LayoutDashboard },
-    { label: "Event setup", href: `${eventRoot}/edit`, icon: ListChecks },
-    { label: "Attendance", href: `${eventRoot}/attendance`, icon: Users },
-    { label: "Reach", href: `${eventRoot}/share`, icon: Megaphone },
+  const eventSections: typeof workspaceSections = [
+    {
+      label: "Overview",
+      href: eventRoot,
+      icon: LayoutDashboard,
+      least: "viewer",
+    },
+    {
+      label: "Event setup",
+      href: `${eventRoot}/edit`,
+      icon: ListChecks,
+      least: "admin",
+    },
+    {
+      label: "Attendance",
+      href: `${eventRoot}/attendance`,
+      icon: Users,
+      least: "admin",
+    },
+    {
+      label: "Reach",
+      href: `${eventRoot}/share`,
+      icon: Megaphone,
+      least: "admin",
+    },
     {
       label: "Updates & Q&A",
       href: `${eventRoot}/engagement`,
       icon: MessageSquare,
+      least: "admin",
     },
-    { label: "Analytics", href: `${eventRoot}/analytics`, icon: BarChart3 },
-    { label: "Preview event", href: `${eventRoot}/preview`, icon: Eye },
-    { label: "Event settings", href: `${eventRoot}/settings`, icon: Settings },
+    {
+      label: "Analytics",
+      href: `${eventRoot}/analytics`,
+      icon: BarChart3,
+      least: "viewer",
+    },
+    {
+      label: "Preview event",
+      href: `${eventRoot}/preview`,
+      icon: Eye,
+      least: "viewer",
+    },
+    {
+      label: "Event settings",
+      href: `${eventRoot}/settings`,
+      icon: Settings,
+      least: "admin",
+    },
   ];
+  const sections = (event ? eventSections : workspaceSections).filter(
+    ({ least }) => hasRole({ role }, least),
+  );
   const pageTitle = event
     ? eventSections.find((section) => section.href === pathname)?.label ||
       "Event setup"
@@ -79,23 +167,14 @@ export function OrganizerWorkspaceShell({
         ? "Create event"
         : managingEvent
           ? "Manage event"
-          : pathname === "/organizer/analytics"
-            ? "Analytics"
-            : pathname === "/organizer/activity"
-              ? "Activity"
-              : pathname === "/organizer/audience"
-                ? "Audience"
-                : pathname === "/organizer/payments"
-                  ? "Payments"
-                  : pathname === "/organizer/settings"
-                    ? "Settings"
-                    : pathname === "/organizer/notifications"
-                      ? "Notifications"
-                      : "My events";
+          : pathname === "/organizer/notifications"
+            ? "Notifications"
+            : workspaceSections.find((section) => section.href === pathname)
+                ?.label || "My events";
   const workspaceName = event
     ? event.name?.trim() || "Untitled event"
     : businessName;
-  const ownerInitials = ownerName
+  const initials = personName
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -169,124 +248,44 @@ export function OrganizerWorkspaceShell({
           aria-label="Organizer sections"
         >
           {event ? (
-            <>
-              <Link
-                href="/organizer"
-                className="organizer-nav-item organizer-back-link"
-                aria-label="All events"
-                title="All events"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span className="organizer-sidebar-label">All events</span>
-              </Link>
-              {eventSections.map(({ label, href, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="organizer-nav-item"
-                  aria-label={label}
-                  title={label}
-                  aria-current={pathname === href ? "page" : undefined}
-                  onClick={() => setMobileNavigationOpen(false)}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span className="organizer-sidebar-label">{label}</span>
-                </Link>
-              ))}
-            </>
+            <Link
+              href="/organizer"
+              className="organizer-nav-item organizer-back-link"
+              aria-label="All events"
+              title="All events"
+              onClick={() => setMobileNavigationOpen(false)}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span className="organizer-sidebar-label">All events</span>
+            </Link>
           ) : (
-            <>
-              <span className="organizer-nav-heading organizer-sidebar-label">
-                WORKSPACE
-              </span>
-              <Link
-                href="/organizer"
-                className="organizer-nav-item"
-                aria-label="My events"
-                aria-current={pathname === "/organizer" ? "page" : undefined}
-                title="My events"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <CalendarDays size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">My events</span>
-              </Link>
-              <Link
-                href="/organizer/analytics"
-                className="organizer-nav-item"
-                aria-label="Analytics"
-                aria-current={
-                  pathname === "/organizer/analytics" ? "page" : undefined
-                }
-                title="Analytics"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <BarChart3 size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">Analytics</span>
-              </Link>
-              <Link
-                href="/organizer/activity"
-                className="organizer-nav-item"
-                aria-label="Activity"
-                aria-current={
-                  pathname === "/organizer/activity" ? "page" : undefined
-                }
-                title="Activity"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <Activity size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">Activity</span>
-              </Link>
-              <Link
-                href="/organizer/audience"
-                className="organizer-nav-item"
-                aria-label="Audience"
-                aria-current={
-                  pathname === "/organizer/audience" ? "page" : undefined
-                }
-                title="Audience"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <Users size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">Audience</span>
-              </Link>
-              <Link
-                href="/organizer/payments"
-                className="organizer-nav-item"
-                title="Payments"
-                aria-label="Payments"
-                aria-current={
-                  pathname === "/organizer/payments" ? "page" : undefined
-                }
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <CreditCard size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">Payments</span>
-              </Link>
-              <Link
-                href="/organizer/settings"
-                className="organizer-nav-item"
-                title="Settings"
-                aria-label="Settings"
-                aria-current={
-                  pathname === "/organizer/settings" ? "page" : undefined
-                }
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <Settings size={18} aria-hidden="true" />
-                <span className="organizer-sidebar-label">Settings</span>
-              </Link>
-            </>
+            <span className="organizer-nav-heading organizer-sidebar-label">
+              WORKSPACE
+            </span>
           )}
+          {sections.map(({ label, href, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="organizer-nav-item"
+              aria-label={label}
+              title={label}
+              aria-current={pathname === href ? "page" : undefined}
+              onClick={() => setMobileNavigationOpen(false)}
+            >
+              <Icon size={18} aria-hidden="true" />
+              <span className="organizer-sidebar-label">{label}</span>
+            </Link>
+          ))}
         </nav>
         <div className="organizer-sidebar-bottom">
-          <div className="organizer-owner" title={ownerName}>
+          <div className="organizer-owner" title={personName}>
             <span className="organizer-owner-avatar" aria-hidden="true">
-              {ownerInitials}
+              {initials}
             </span>
             <div className="organizer-sidebar-label">
-              <strong>{ownerName}</strong>
-              <span>Business owner</span>
+              <strong>{personName}</strong>
+              <span>{role ? ROLE_LABELS[role] : "Organizer"}</span>
             </div>
             <div className="organizer-sign-out">
               <SignOut iconOnly />
@@ -306,7 +305,12 @@ export function OrganizerWorkspaceShell({
             <span className="organizer-page-title">{pageTitle}</span>
           </div>
           <div className="organizer-topbar-actions">
-            <NotificationBell workspace="organizer" className="theme-button" />
+            {hasRole({ role }, "admin") && (
+              <NotificationBell
+                workspace="organizer"
+                className="theme-button"
+              />
+            )}
             <ThemeToggle />
             <span className="organizer-live">
               <span aria-hidden="true" />

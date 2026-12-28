@@ -28,9 +28,11 @@ function eventDay(e: EventTotals) {
 // The organizer's analytics across all their published and ended events. Each section
 // answers one question; sections with nothing to compare are left out.
 export function OrganizerAnalyticsView({
+  canCreate,
   events,
   attendees,
 }: {
+  canCreate: boolean;
   events: EventTotals[];
   attendees: Attendees;
 }) {
@@ -54,7 +56,9 @@ export function OrganizerAnalyticsView({
         <EmptyState
           title="No figures yet"
           action={
-            <ButtonLink href="/organizer/events/new">Create event</ButtonLink>
+            canCreate && (
+              <ButtonLink href="/organizer/events/new">Create event</ButtonLink>
+            )
           }
         >
           Publish an event and its registrations, check-ins and connections will

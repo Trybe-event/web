@@ -56,6 +56,28 @@ test("sign-up and sign-in pages send a new sign-in to their own type's completio
   );
 });
 
+test("a visitor with a team invitation goes to the invitation once signed in", async () => {
+  const invite = "0b8f6c1e-3a52-4d0c-9c39-6f1f0d0a7b11";
+  for (const session of [
+    { kind: "unbound" },
+    { kind: "bound", account: { type: "attendee" } },
+  ]) {
+    const { AuthPage } = compile("../components/auth/auth-page.tsx", {
+      "next/navigation": { redirect: redirected },
+      "@/lib/account": account,
+      "@/lib/routes": routes,
+      "@/lib/session": { getSession: async () => session },
+      "./auth-form": { AuthForm: () => null },
+      "./auth-shell": { AuthShell: () => null },
+      "@/components/legal/legal-notice": { TermsConsent: () => null },
+    });
+    await assert.rejects(
+      AuthPage({ type: "organizer", mode: "sign-up", inviteId: invite }),
+      new RegExp(`redirect:/team/${invite}$`),
+    );
+  }
+});
+
 test("typed workspaces finish setting up their own type", async () => {
   const session = compile("../lib/session.ts", {
     "server-only": {},
@@ -64,6 +86,7 @@ test("typed workspaces finish setting up their own type", async () => {
       auth: async () => ({ userId: "user_1", getToken: async () => "t" }),
     },
     "./account": account,
+    "./team": compile("../lib/team.ts"),
     "./auth-config": { authConfigured: () => true },
     "./api/server": {
       serverApi: async () => ({

@@ -6,6 +6,7 @@ import { RelevancePrompt } from "@/components/feedback/relevance-prompt";
 import { OrganizerWorkspaceShell } from "@/components/organizer/workspace-shell";
 import { AttendeeWorkspaceShell } from "@/components/attendee/workspace-shell";
 import { type AccountType, workspacePath } from "@/lib/account";
+import { hasRole, type OrganizerRole } from "@/lib/team";
 
 import type { EventOption } from "@/lib/events";
 
@@ -25,7 +26,11 @@ export function WorkspaceShell({
   attendeeAccount?: { full_name: string };
   events?: EventOption[];
   activeSlug?: string;
-  organizerAccount?: { full_name: string; organization?: string | null };
+  organizerAccount?: {
+    full_name: string;
+    organization?: string | null;
+    role?: OrganizerRole;
+  };
   organizerEvent?: {
     id: string;
     name?: string | null;
@@ -38,9 +43,12 @@ export function WorkspaceShell({
       <OrganizerWorkspaceShell
         event={organizerEvent}
         businessName={organizerAccount?.organization?.trim() || "Your business"}
-        ownerName={organizerAccount?.full_name?.trim() || "Account owner"}
+        personName={organizerAccount?.full_name?.trim() || "Your account"}
+        role={organizerAccount?.role}
       >
-        <VisitTracker />
+        {organizerAccount && hasRole(organizerAccount, "admin") && (
+          <VisitTracker />
+        )}
         {children}
       </OrganizerWorkspaceShell>
     );

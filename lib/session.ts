@@ -9,6 +9,7 @@ import type { components } from "./api/schema";
 import { serverApi } from "./api/server";
 import { isAccountType, workspacePath, type AccountType } from "./account";
 import { authConfigured } from "./auth-config";
+import { hasRole, type OrganizerRole } from "./team";
 
 export type Account = components["schemas"]["Account"];
 
@@ -73,4 +74,12 @@ export async function requireAccount(
   if (sessionState.account.type !== type)
     redirect(workspacePath(sessionState.account.type));
   return { account: sessionState.account as Account & { type: AccountType } };
+}
+
+/**
+ * requireRole sends a teammate whose role is too low back to the event list. The API
+ * refuses them too; this keeps them off a page that could only show errors.
+ */
+export function requireRole(account: Account, least: OrganizerRole) {
+  if (!hasRole(account, least)) redirect("/organizer");
 }

@@ -4,13 +4,14 @@ import {
   WorkspaceUnavailable,
 } from "@/components/auth/workspace";
 import { OrganizerPayments } from "@/components/organizer/workspace-sections";
-import { requireAccount } from "@/lib/session";
+import { requireAccount, requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Payments" };
 
 export default async function PaymentsPage() {
   const access = await requireAccount("organizer");
   if ("unavailable" in access) return <WorkspaceUnavailable type="organizer" />;
+  requireRole(access.account, "owner");
   return (
     <WorkspaceShell type="organizer" organizerAccount={access.account}>
       <section className="organizer-section-heading">

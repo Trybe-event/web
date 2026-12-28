@@ -45,6 +45,23 @@ export function withEventParam(path: string, slug?: string): string {
   return `${path}${separator}${EVENT_PARAM}=${encodeURIComponent(slug)}`;
 }
 
+// A team invitation is carried through the organizer sign-in and sign-up pages the same way.
+export const TEAM_PARAM = "team";
+
+export function parseTeamParam(
+  value: string | string[] | undefined,
+): string | undefined {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)
+    ? value
+    : undefined;
+}
+
+export function withTeamParam(path: string, inviteId?: string): string {
+  if (!inviteId) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${TEAM_PARAM}=${inviteId}`;
+}
+
 export const routes = {
   home: "/",
   eventLanding: (slug: string) => `/${slug}`,
@@ -57,6 +74,7 @@ export const routes = {
   organizerSignIn: "/organizer/sign-in",
   organizerSignUp: "/organizer/sign-up",
   accountSetup: "/account/setup",
+  teamInvite: (inviteId: string) => `/team/${inviteId}`,
 } as const;
 
 // Turns what an attendee pastes or types (a code such as "7LQRD4", "/7lqrd4" or a

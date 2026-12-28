@@ -5,11 +5,12 @@ import {
   WorkspaceShell,
   WorkspaceUnavailable,
 } from "@/components/auth/workspace";
-import { requireAccount } from "@/lib/session";
+import { requireAccount, requireRole } from "@/lib/session";
 
 export default async function NewExperiencePage() {
   const access = await requireAccount("organizer");
   if ("unavailable" in access) return <WorkspaceUnavailable type="organizer" />;
+  requireRole(access.account, "admin");
   return (
     <WorkspaceShell type="organizer" organizerAccount={access.account}>
       <section className="organizer-section-heading">

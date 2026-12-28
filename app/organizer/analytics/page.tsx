@@ -9,6 +9,7 @@ import { RetryDashboard } from "@/components/organizer/retry-dashboard";
 import { Alert } from "@/components/ui";
 import { loadOrganizerAnalytics } from "@/lib/organizer-dashboard";
 import { requireAccount } from "@/lib/session";
+import { hasRole } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -20,6 +21,7 @@ export default async function OrganizerAnalyticsPage() {
     <WorkspaceShell type="organizer" organizerAccount={access.account}>
       {analytics ? (
         <OrganizerAnalyticsView
+          canCreate={hasRole(access.account, "admin")}
           events={analytics.events}
           attendees={analytics.attendees}
         />
