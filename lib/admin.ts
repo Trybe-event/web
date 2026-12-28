@@ -29,14 +29,17 @@ export async function requireAdministrator(): Promise<boolean> {
   return (await administratorState()) === "allowed";
 }
 
-export async function loadReports(cursor?: string) {
+type ReportQuery = NonNullable<
+  paths["/admin/reports"]["get"]["parameters"]["query"]
+>;
+
+export async function loadReports(query: ReportQuery) {
   if (!(await requireAdministrator())) return { kind: "unavailable" } as const;
-  if (cursor && cursor.length > 2000) notFound();
   try {
     const result = await (
       await serverApi()
     ).GET("/admin/reports", {
-      params: { query: cursor ? { cursor } : {} },
+      params: { query },
       signal: AbortSignal.timeout(8000),
     });
     if (result.response.ok && result.data)
@@ -56,7 +59,7 @@ export async function loadReport(reportId: string) {
       signal: AbortSignal.timeout(8000),
     });
     if (result.response.ok && result.data)
-      return { kind: "loaded", report: result.data } as const;
+      return { kind: "loaded", detail: result.data } as const;
     if (result.response.status === 404) return { kind: "not_found" } as const;
   } catch {}
   return { kind: "unavailable" } as const;
@@ -81,6 +84,18 @@ function searchQuery(raw: RawQuery) {
   const [q, cursor] = [param(raw, "q"), param(raw, "cursor")];
   if (q) query.q = q.slice(0, 100);
   if (cursor && cursor.length <= 2000) query.cursor = cursor;
+  return query;
+}
+
+// reportQuery opens the queue on what still needs a decision; status=all shows the rest.
+export function reportQuery(raw: RawQuery): ReportQuery {
+  const { cursor } = searchQuery(raw);
+  const query: ReportQuery = cursor ? { cursor } : {};
+  const [status, type] = [param(raw, "status"), param(raw, "type")];
+  if (status === "actioned" || status === "dismissed") query.status = status;
+  else if (status !== "all") query.status = "open";
+  if (type === "profile" || type === "message" || type === "event")
+    query.type = type;
   return query;
 }
 

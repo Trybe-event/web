@@ -17,6 +17,7 @@ import { EventRegistration } from "@/components/events/event-registration";
 import { notFound, redirect } from "next/navigation";
 
 import { JoinReview } from "@/components/events/join-review";
+import { ReportButton } from "@/components/safety/report-dialog";
 import { ProgramView } from "@/components/events/program-view";
 import { EventLinkState } from "@/components/registration/event-link-states";
 import { ButtonLink, Logo } from "@/components/ui";
@@ -303,6 +304,18 @@ export default async function EventLanding({
               <p className="mt-4 whitespace-pre-wrap leading-relaxed text-muted">
                 {event.description}
               </p>
+            )}
+            {attendee && (
+              <div className="mt-4">
+                <ReportButton
+                  label="Report this event"
+                  target={{
+                    type: "event",
+                    id: event.id,
+                    title: `Report ${name}?`,
+                  }}
+                />
+              </div>
             )}
           </section>
           <section

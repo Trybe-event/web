@@ -2,7 +2,12 @@ import Link from "next/link";
 
 import { Badge, Card } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
-import { DECISION_LABELS } from "@/lib/admin-reports";
+import {
+  DECISION_LABELS,
+  STATUS_LABELS,
+  TARGET_LABELS,
+} from "@/lib/admin-reports";
+import { REPORT_REASONS } from "@/lib/reports";
 
 export function Day({ at }: { at: string }) {
   return (
@@ -37,13 +42,18 @@ export function ReportsCard({
                 href={`/admin/reports/${report.id}`}
                 className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm"
               >
-                <span className="flex-1 font-semibold capitalize">
-                  {report.reason}
+                <span className="flex-1">
+                  <span className="font-semibold">
+                    {REPORT_REASONS[report.reason]}
+                  </span>{" "}
+                  <span className="text-muted">
+                    · {TARGET_LABELS[report.target_type]}
+                  </span>
                 </span>
                 <span className="text-muted">
                   <Day at={report.created_at} />
                 </span>
-                <Badge>{report.status}</Badge>
+                <Badge>{STATUS_LABELS[report.status]}</Badge>
               </Link>
             </li>
           ))}

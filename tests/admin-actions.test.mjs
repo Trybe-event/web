@@ -85,7 +85,11 @@ function harness(post) {
     refreshes: () => refreshes,
     render() {
       index = 0;
-      return ReportActions({ reportId: "report-id", reportStatus: "open" });
+      return ReportActions({
+        reportId: "report-id",
+        reportStatus: "open",
+        targetType: "profile",
+      });
     },
   };
 }
@@ -292,4 +296,79 @@ test("featuring is offered only when it can work, and needs no reason", async ()
   const on = eventHarness({ status: "published", featured: true });
   await find(on.outer(), "Button", "Stop featuring").props.onClick();
   assert.equal(JSON.stringify(on.calls), '[{"action":"unfeature"},"refresh"]');
+});
+
+test("an event can be taken down, and people cannot", () => {
+  const { actionsFor } = loadModule("../lib/admin-reports.ts");
+  assert.equal(actionsFor("event").join(), "dismiss,take_down");
+  for (const type of ["profile", "message", "conversation"])
+    assert.ok(!actionsFor(type).includes("take_down"));
+});
+
+function reportHarness(response) {
+  const slots = [];
+  let index = 0;
+  const calls = [];
+  const { ReportDialog } = loadModule(
+    "../components/safety/report-dialog.tsx",
+    {
+      react: {
+        useState(initial) {
+          const slot = index++;
+          if (!(slot in slots)) slots[slot] = initial;
+          return [slots[slot], (value) => (slots[slot] = value)];
+        },
+      },
+      "lucide-react": { Flag: "Flag" },
+      "@/components/ui": Object.fromEntries(
+        ["Alert", "Button", "Dialog", "Field", "Select", "Textarea"].map(
+          (n) => [n, n],
+        ),
+      ),
+      "@/lib/reports": loadModule("../lib/reports.ts"),
+      "@/lib/api/client": {
+        api: {
+          POST: async (path, options) => {
+            calls.push({ path, body: options.body });
+            return response;
+          },
+        },
+        errorMessage: (error, fallback) => error?.message ?? fallback,
+        fieldErrors: () => ({}),
+      },
+    },
+  );
+  const render = () => {
+    index = 0;
+    return ReportDialog({
+      target: { type: "message", id: "m1", title: "Report this message?" },
+      onClose() {},
+    });
+  };
+  const submit = () =>
+    find(render(), "form").props.onSubmit({ preventDefault() {} });
+  return { calls, render, submit };
+}
+
+test("a report needs a reason, names its target and confirms once sent", async () => {
+  const access = reportHarness({ response: { ok: true } });
+  await access.submit();
+  assert.equal(access.calls.length, 0);
+  find(access.render(), "Select").props.onChange({ target: { value: "scam" } });
+  await access.submit();
+  assert.equal(
+    JSON.stringify(access.calls),
+    '[{"path":"/reports","body":{"target_type":"message","target_id":"m1","reason":"scam"}}]',
+  );
+  assert.equal(find(access.render(), "form"), undefined);
+  assert.ok(find(access.render(), "Button", "Done"));
+});
+
+test("a report that fails stays open and says so", async () => {
+  const access = reportHarness({ response: { ok: false }, error: {} });
+  find(access.render(), "Select").props.onChange({ target: { value: "spam" } });
+  await access.submit();
+  assert.ok(
+    find(access.render(), "Alert", "The report wasn't sent. Try again."),
+  );
 });

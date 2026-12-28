@@ -1,9 +1,12 @@
 import { z } from "zod";
 
+import type { Schemas } from "./api/client";
+
 export const reportActionSchema = z.object({
-  action: z.enum(["dismiss", "warn", "remove_membership", "suspend"], {
-    error: "Choose an action.",
-  }),
+  action: z.enum(
+    ["dismiss", "warn", "remove_membership", "suspend", "take_down"],
+    { error: "Choose an action." },
+  ),
   reason: z
     .string()
     .trim()
@@ -37,11 +40,35 @@ export const REPORT_ACTIONS: Record<
     consequence:
       "Suspend the reported attendee and remove their active event memberships. They will lose attendee access.",
   },
+  take_down: {
+    label: "Take the event down",
+    consequence:
+      "Its page stops opening, and registration, check-in, networking and emails stop. The organizer sees your reason. This answers every open report about the event.",
+  },
+};
+
+export function actionsFor(type: Schemas["ReportTarget"]): ReportAction[] {
+  return type === "event"
+    ? ["dismiss", "take_down"]
+    : ["dismiss", "warn", "remove_membership", "suspend"];
+}
+
+export const TARGET_LABELS: Record<Schemas["ReportTarget"], string> = {
+  profile: "Person",
+  message: "Message",
+  event: "Event",
+  conversation: "Conversation",
+};
+
+export const STATUS_LABELS: Record<Schemas["ReportStatus"], string> = {
+  open: "Open",
+  actioned: "Acted on",
+  dismissed: "Dismissed",
 };
 
 // Past tense, for the record of decisions about an account or an event.
 export const DECISION_LABELS: Record<
-  ReportAction | "restore" | "take_down" | "put_back",
+  ReportAction | "restore" | "put_back",
   string
 > = {
   dismiss: "Dismissed a report",

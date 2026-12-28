@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { api, errorMessage, fieldErrors, type Schemas } from "@/lib/api/client";
 import {
+  actionsFor,
   REPORT_ACTIONS,
   reportActionSchema,
   type ReportAction,
@@ -21,9 +22,11 @@ import {
 export function ReportActions({
   reportId,
   reportStatus,
+  targetType,
 }: {
   reportId: string;
-  reportStatus: Schemas["Report"]["status"];
+  reportStatus: Schemas["ReportStatus"];
+  targetType: Schemas["ReportTarget"];
 }) {
   const router = useRouter();
   const [action, setAction] = useState("");
@@ -102,11 +105,6 @@ export function ReportActions({
   return (
     <Card className="space-y-4 p-5">
       <h2 className="text-xl font-bold">Moderation action</h2>
-      <p className="text-sm text-muted">
-        Actions apply to the reported attendee and are recorded with your
-        administrator identity. Warnings are recorded only; email delivery is
-        not included.
-      </p>
       {success && <Alert tone="success">{success}</Alert>}
       {needsReview && (
         <Button variant="secondary" onClick={() => window.location.reload()}>
@@ -125,18 +123,13 @@ export function ReportActions({
               onChange={(event) => setAction(event.target.value)}
             >
               <option value="">Choose an action</option>
-              {(
-                Object.entries(REPORT_ACTIONS) as [
-                  ReportAction,
-                  (typeof REPORT_ACTIONS)[ReportAction],
-                ][]
-              ).map(([value, choice]) => (
+              {actionsFor(targetType).map((value) => (
                 <option
                   key={value}
                   value={value}
                   disabled={value === "dismiss" && reportStatus === "actioned"}
                 >
-                  {choice.label}
+                  {REPORT_ACTIONS[value].label}
                 </option>
               ))}
             </Select>
@@ -144,7 +137,7 @@ export function ReportActions({
         </Field>
         <Field
           label="Reason for this action"
-          hint="Required. Up to 1,000 characters. This becomes part of the moderation audit."
+          hint="Kept in the record of decisions."
           error={errors.reason}
         >
           {(control) => (
