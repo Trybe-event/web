@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   Check,
@@ -34,6 +34,9 @@ import {
   type Workspace,
 } from "@/lib/notifications/links";
 import type { Schemas } from "@/lib/api/client";
+import { fetchPendingRequests } from "@/lib/connection-reads";
+import { connectionsChanged } from "@/lib/live-events";
+import { useConnectionsLive } from "@/lib/use-connections-live";
 
 import {
   NOTIFICATIONS_EVENT,
@@ -91,7 +94,9 @@ export function NotificationCenter({
     useNotificationStream();
   const [actingId, setActingId] = useState<string | null>(null);
   const pendingAction = useRef(false);
-  const [handledRequests, setHandledRequests] = useState<Set<string>>(
+  // The requests still waiting for an answer, from the server: one answered elsewhere, or
+  // before the bell was reopened, offers no buttons.
+  const [pendingRequests, setPendingRequests] = useState<Set<string>>(
     () => new Set(),
   );
   const toast = useToast();
@@ -121,6 +126,18 @@ export function NotificationCenter({
       .catch(() => {});
   }, [workspace]);
 
+  const loadPending = useCallback(() => {
+    if (workspace !== "attendee") return;
+    void fetchPendingRequests("incoming").then(({ items }) => {
+      if (items)
+        setPendingRequests(
+          new Set(items.filter((r) => r.status === "pending").map((r) => r.id)),
+        );
+    });
+  }, [workspace]);
+  useEffect(loadPending, [loadPending]);
+  useConnectionsLive(loadPending);
+
   useEffect(() => broadcastUnread(unread), [unread]);
 
   // Opening a notification marks it read, then goes where it points.
@@ -142,7 +159,7 @@ export function NotificationCenter({
       pendingAction.current ||
       !notification.subject_id ||
       notification.kind !== "connection_request" ||
-      handledRequests.has(notification.subject_id)
+      !pendingRequests.has(notification.subject_id)
     )
       return;
     pendingAction.current = true;
@@ -161,7 +178,10 @@ export function NotificationCenter({
         );
         return;
       }
-      setHandledRequests((previous) => new Set(previous).add(requestId));
+      setPendingRequests(
+        (previous) => new Set([...previous].filter((id) => id !== requestId)),
+      );
+      connectionsChanged();
       toast(action === "accept" ? "Connected." : "Request declined.");
       // The acted request stays in the list, just already read — the decision
       // never disappears.
@@ -278,7 +298,7 @@ export function NotificationCenter({
               </Link>
               {n.kind === "connection_request" &&
                 n.subject_id &&
-                !handledRequests.has(n.subject_id) && (
+                pendingRequests.has(n.subject_id) && (
                   <div className="mt-3 flex gap-2">
                     <Button
                       size="sm"
@@ -295,7 +315,7 @@ export function NotificationCenter({
                       disabled={actingId !== null}
                       onClick={() => act(n, "reject")}
                     >
-                      <X size={14} aria-hidden="true" /> Reject
+                      <X size={14} aria-hidden="true" /> Decline
                     </Button>
                   </div>
                 )}

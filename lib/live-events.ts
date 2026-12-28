@@ -10,6 +10,8 @@ export type LiveListener = {
   message?: (data: string) => void;
   // The viewer's activity log has new entries; reload it.
   activity?: () => void;
+  // This page changed a connection or a request; reload them.
+  connections?: () => void;
   // The stream (re)opened after a gap; fetch what may have been missed.
   resync?: () => void;
   // Whether the stream is connected, for a status line.
@@ -21,6 +23,12 @@ let stop: (() => void) | undefined;
 
 function each(call: (listener: LiveListener) => void) {
   for (const listener of listeners) call(listener);
+}
+
+// Tells the other live parts of this page that the viewer just acted on a connection
+// request, because the server notifies only the other person.
+export function connectionsChanged() {
+  each((l) => l.connections?.());
 }
 
 export function subscribeLive(listener: LiveListener): () => void {

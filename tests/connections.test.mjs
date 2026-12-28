@@ -104,7 +104,7 @@ test("each action touches the list that owns it", () => {
     "the rejected request leaves incoming",
   );
   assert.equal(afterReject.outgoing.length, 1, "outgoing is untouched");
-  assert.equal(actionLabel("reject"), "Reject");
+  assert.equal(actionLabel("reject"), "Decline");
   assert.equal(actionLabel("cancel"), "Cancel request");
 });
 

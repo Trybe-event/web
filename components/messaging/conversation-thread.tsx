@@ -326,7 +326,8 @@ export function ConversationThread({
             onClick={() => setBlockOpen(true)}
             disabled={blocked}
           >
-            <Ban size={14} aria-hidden="true" /> Block
+            <Ban size={14} aria-hidden="true" />
+            <span className="max-sm:sr-only">Block</span>
           </Button>
           <Button
             size="sm"
@@ -339,7 +340,8 @@ export function ConversationThread({
               })
             }
           >
-            <Flag size={14} aria-hidden="true" /> Report
+            <Flag size={14} aria-hidden="true" />
+            <span className="max-sm:sr-only">Report</span>
           </Button>
         </div>
       </header>

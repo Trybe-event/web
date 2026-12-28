@@ -222,8 +222,16 @@ export function AttendeeDirectory({
       )}
       {loading && !profiles && <Skeleton className="h-64" />}
       {profiles?.length === 0 && !failure && (
-        <EmptyState title="No attendees match these filters">
-          Try fewer filters or a broader search.
+        <EmptyState
+          title={
+            selectedFilters.length
+              ? "No attendees match these filters"
+              : "No other attendees yet"
+          }
+        >
+          {selectedFilters.length
+            ? "Try fewer filters or a broader search."
+            : "Check back as more people join."}
         </EmptyState>
       )}
       {profiles && (
@@ -241,7 +249,7 @@ export function AttendeeDirectory({
         {loading
           ? "Loading attendees..."
           : profiles
-            ? `${profiles.length} attendees loaded`
+            ? `${profiles.length} ${profiles.length === 1 ? "attendee" : "attendees"} loaded`
             : ""}
       </p>
       {nextCursor && (
