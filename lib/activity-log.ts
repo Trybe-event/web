@@ -104,6 +104,20 @@ export function describe(entry: ActivityEntry): {
       return { title: "Suspended an account", meta: text(d, "reason") };
     case "admin.restore":
       return { title: "Restored an account", meta: text(d, "reason") };
+    case "admin.verify":
+      return { title: "Verified an organizer", meta: text(d, "reason") };
+    case "admin.decline_verification":
+      return {
+        title: "Declined an organizer's verification",
+        meta: text(d, "reason"),
+      };
+    case "admin.withdraw_verification":
+      return {
+        title: "Withdrew an organizer's verification",
+        meta: text(d, "reason"),
+      };
+    case "verification.submitted":
+      return { title: "Sent business details for verification" };
     case "admin.take_down":
       return { title: `Trybe took down ${event}`, meta: text(d, "reason") };
     case "admin.put_back":

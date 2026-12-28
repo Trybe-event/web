@@ -42,6 +42,12 @@ export function notificationHref(
       return managed("");
     case "question_asked":
       return managed("/engagement");
+    case "verification_decided":
+      return "/organizer/settings?section=verification";
+    case "verification_submitted":
+      return n.subject_id
+        ? `/admin/users/${encodeURIComponent(n.subject_id)}`
+        : "/admin/users?status=awaiting_verification";
     case "report_received":
       return n.subject_id
         ? `/admin/reports/${encodeURIComponent(n.subject_id)}`

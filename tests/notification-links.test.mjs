@@ -76,6 +76,14 @@ test("organizer and admin notifications open their workspace pages", () => {
     "/admin/reports/r1",
   );
   assert.equal(at("report_received"), "/admin/reports");
+  assert.equal(
+    at("verification_submitted", { subject_id: "o1" }),
+    "/admin/users/o1",
+  );
+  assert.equal(
+    at("verification_decided"),
+    "/organizer/settings?section=verification",
+  );
 });
 
 test("only email notifications open the spam help, which searches Gmail", () => {

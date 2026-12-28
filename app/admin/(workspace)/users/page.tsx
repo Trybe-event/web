@@ -12,6 +12,7 @@ import {
   Select,
 } from "@/components/ui";
 import { loadUsers, userQuery } from "@/lib/admin";
+import { VERIFICATION_LABELS } from "@/lib/verification";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -62,6 +63,7 @@ export default async function UsersPage({
           <option value="">Any status</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
+          <option value="awaiting_verification">To verify</option>
         </Select>
         <Button type="submit">Search</Button>
       </Form>
@@ -98,6 +100,9 @@ export default async function UsersPage({
                     {user.open_reports} open{" "}
                     {user.open_reports === 1 ? "report" : "reports"}
                   </Badge>
+                )}
+                {user.verification && (
+                  <Badge>{VERIFICATION_LABELS[user.verification]}</Badge>
                 )}
                 {user.type === "organizer" && <Badge>Organizer</Badge>}
                 {user.status === "suspended" && (

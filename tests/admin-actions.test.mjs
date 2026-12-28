@@ -174,6 +174,7 @@ function reasonHarness(name, file, props, response) {
   const calls = [];
   const shared = {
     react: {
+      useId: () => "form",
       useState(initial) {
         const slot = index++;
         if (!(slot in slots)) slots[slot] = initial;
@@ -184,8 +185,14 @@ function reasonHarness(name, file, props, response) {
       useRouter: () => ({ refresh: () => calls.push("refresh") }),
     },
     "@/components/ui": Object.fromEntries(
-      ["Alert", "Button", "Dialog", "Field", "Textarea"].map((n) => [n, n]),
+      ["Alert", "Badge", "Button", "Card", "Dialog", "Field", "Textarea"].map(
+        (n) => [n, n],
+      ),
     ),
+    "@/components/organizer/verification": {
+      VerificationDetails: "VerificationDetails",
+    },
+    "@/lib/verification": loadModule("../lib/verification.ts"),
     "@/lib/api/client": {
       api: {
         POST: async (path, options) => {
@@ -371,4 +378,81 @@ test("a report that fails stays open and says so", async () => {
   assert.ok(
     find(access.render(), "Alert", "The report wasn't sent. Try again."),
   );
+});
+
+const verificationHarness = (status) =>
+  reasonHarness(
+    "VerificationCard",
+    "../components/admin/verification-card.tsx",
+    { verification: { id: "v1", legal_name: "DevFest Ltd", status } },
+    { response: { ok: true } },
+  );
+
+test("business details are decided only with a reason, and only as their state allows", async () => {
+  for (const [status, action] of [
+    ["pending", "verify"],
+    ["approved", "withdraw_verification"],
+  ]) {
+    const access = verificationHarness(status);
+    await access.submit();
+    assert.equal(access.calls.length, 0);
+    access.write("Checked");
+    await access.submit();
+    assert.equal(
+      JSON.stringify(access.calls),
+      JSON.stringify([{ action, reason: "Checked" }, "refresh"]),
+    );
+  }
+  assert.equal(
+    find(verificationHarness("declined").outer(), "ReasonAction"),
+    undefined,
+  );
+});
+
+test("several reason boxes on a page never share a form", () => {
+  assert.match(
+    fs.readFileSync(
+      new URL("../components/admin/reason-action.tsx", import.meta.url),
+      "utf8",
+    ),
+    /form=\{formId\}[\s\S]*id=\{formId\}/,
+  );
+});
+
+test("an organizer's card shows the form until details are sent, then where they stand", () => {
+  const slots = [];
+  let index = 0;
+  const { OrganizerVerification } = loadModule(
+    "../components/organizer/verification.tsx",
+    {
+      react: {
+        useState(initial) {
+          const slot = index++;
+          if (!(slot in slots)) slots[slot] = initial;
+          return [slots[slot], (value) => (slots[slot] = value)];
+        },
+      },
+      "@/components/ui": Object.fromEntries(
+        ["Alert", "Badge", "Button", "Card"].map((n) => [n, n]),
+      ),
+      "@/lib/verification": loadModule("../lib/verification.ts"),
+      "@/lib/api/client": {},
+    },
+  );
+  const render = () => {
+    index = 0;
+    return OrganizerVerification({ initial: null });
+  };
+  const child = (tree, name) =>
+    Array.isArray(tree)
+      ? tree.map((node) => child(node, name)).find(Boolean)
+      : tree?.type?.name === name
+        ? tree
+        : tree?.props && child(tree.props.children, name);
+  const form = child(render(), "DetailsForm");
+  assert.equal(form.props.onCancel, undefined);
+  form.props.onSent({ id: "v1", status: "pending" });
+  assert.ok(!child(render(), "DetailsForm"));
+  assert.ok(find(render(), "Badge", "Waiting for verification"));
+  assert.ok(find(render(), "Button", "Change details"));
 });

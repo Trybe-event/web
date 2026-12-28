@@ -449,6 +449,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizer/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The business details the organizer last sent, and the decision */
+        get: operations["getOrganizerVerification"];
+        put?: never;
+        /**
+         * Send business details for verification
+         * @description Paid events will need an approval; free events never do. Details still waiting are replaced. Sending new details after a decision, approvals included, waits for a new one.
+         */
+        post: operations["submitOrganizerVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizer/analytics": {
         parameters: {
             query?: never;
@@ -1381,6 +1402,28 @@ export interface paths {
          * @description Suspending ends the account's access at once. An attendee also leaves every event; an organizer's events stay up. Restoring gives access back: past events count as attended again, and upcoming ones can be joined again. 409 when the account is already in that state.
          */
         post: operations["actOnAdminUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/verifications/{verificationId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or decline an organizer's business details, or withdraw an approval
+         * @description verify and decline_verification answer details that are waiting; withdraw_verification ends an approval. The organizer is notified and sees the reason unless it is an approval. 409 when the details are not the organizer's newest or are not in the state the action needs.
+         */
+        post: operations["decideVerification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2502,18 +2545,53 @@ export interface components {
             organization: string | null;
             /** @enum {string} */
             status: "active" | "suspended";
+            /**
+             * @description Organizers who sent business details only
+             * @enum {string|null}
+             */
+            verification: "pending" | "approved" | "declined" | null;
             open_reports: number;
             /** Format: date-time */
             created_at: string;
         };
+        /** @enum {string} */
+        BusinessType: "individual" | "registered";
+        OrganizerVerification: {
+            /** Format: uuid */
+            id: string;
+            business_type: components["schemas"]["BusinessType"];
+            legal_name: string;
+            /** @description Set for a registered business only */
+            registration_number: string | null;
+            address: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "declined";
+            /** @description Why it was declined or withdrawn, in the administrator's words */
+            decline_reason: string | null;
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
+        OrganizerVerificationState: {
+            verification: components["schemas"]["OrganizerVerification"] | null;
+        };
+        /** @description The details sent for review, with the public parts of the business profile that help check them */
+        AdminVerification: components["schemas"]["OrganizerVerification"] & {
+            website: string | null;
+            city: string | null;
+            country_code: string;
+        };
         AdminUserDetail: {
             user: components["schemas"]["AdminUser"];
+            /** @description The newest business details an organizer sent */
+            verification: components["schemas"]["AdminVerification"] | null;
             /** @description The newest 50 reports about the account */
             reports: components["schemas"]["Report"][];
             /** @description The newest 50 administrator decisions, from reports or taken directly */
             actions: {
                 /** @enum {string} */
-                action: "dismiss" | "warn" | "remove_membership" | "suspend" | "restore";
+                action: "dismiss" | "warn" | "remove_membership" | "suspend" | "restore" | "verify" | "decline_verification" | "withdraw_verification";
                 reason: string;
                 admin_name: string;
                 /** Format: date-time */
@@ -2577,9 +2655,11 @@ export interface components {
          *     - question_asked: to the organizer for new attendee questions (subject_id the newest), merged per event while unread.
          *     - report_received: to administrators for new safety reports (subject_id the newest), merged while unread.
          *     - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
+         *     - verification_submitted: to administrators when an organizer sends business details (subject_id is the organizer's account), merged per organizer while unread.
+         *     - verification_decided: to the organizer when their business details are approved, declined or the approval is withdrawn.
          * @enum {string}
          */
-        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received" | "event_taken_down" | "event_put_back";
+        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received" | "event_taken_down" | "event_put_back" | "verification_submitted" | "verification_decided";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -3473,6 +3553,58 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+        };
+    };
+    getOrganizerVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Null when none were sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerVerificationState"];
+                };
+            };
+        };
+    };
+    submitOrganizerVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    business_type: components["schemas"]["BusinessType"];
+                    legal_name: string;
+                    /** @description Required for a registered business, ignored for an individual */
+                    registration_number?: string | null;
+                    address: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Waiting for a decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizerVerificationState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getOrganizerAnalytics: {
@@ -4855,7 +4987,8 @@ export interface operations {
                 /** @description Part of a name or organization, in any case */
                 q?: string;
                 type?: "attendee" | "organizer";
-                status?: "active" | "suspended";
+                /** @description awaiting_verification: organizers whose business details need a decision */
+                status?: "active" | "suspended" | "awaiting_verification";
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -4917,6 +5050,39 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     action: "suspend" | "restore";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated account detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    decideVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "verify" | "decline_verification" | "withdraw_verification";
                     reason: string;
                 };
             };

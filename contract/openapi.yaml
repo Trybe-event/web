@@ -552,6 +552,45 @@ paths:
                   items: { type: array, items: { $ref: "#/components/schemas/ActivityEntry" } }
                   next_cursor: { type: [string, "null"] }
         "400": { $ref: "#/components/responses/Error" }
+  /organizer/verification:
+    get:
+      tags: [accounts]
+      operationId: getOrganizerVerification
+      summary: The business details the organizer last sent, and the decision
+      x-account: organizer
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Null when none were sent
+          content: { application/json: { schema: { $ref: "#/components/schemas/OrganizerVerificationState" } } }
+    post:
+      tags: [accounts]
+      operationId: submitOrganizerVerification
+      summary: Send business details for verification
+      description: >-
+        Paid events will need an approval; free events never do. Details still waiting are
+        replaced. Sending new details after a decision, approvals included, waits for a new
+        one.
+      x-account: organizer
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_type, legal_name, address]
+              properties:
+                business_type: { $ref: "#/components/schemas/BusinessType" }
+                legal_name: { type: string, minLength: 1, maxLength: 200 }
+                registration_number: { type: [string, "null"], maxLength: 60, description: "Required for a registered business, ignored for an individual" }
+                address: { type: string, minLength: 1, maxLength: 400 }
+      responses:
+        "200":
+          description: Waiting for a decision
+          content: { application/json: { schema: { $ref: "#/components/schemas/OrganizerVerificationState" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /organizer/analytics:
     get:
       tags: [organizer]
@@ -1588,7 +1627,7 @@ paths:
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Part of a name or organization, in any case" }
         - { name: type, in: query, schema: { type: string, enum: [attendee, organizer] } }
-        - { name: status, in: query, schema: { type: string, enum: [active, suspended] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended, awaiting_verification] }, description: "awaiting_verification: organizers whose business details need a decision" }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
@@ -1638,6 +1677,36 @@ paths:
               required: [action, reason]
               properties:
                 action: { type: string, enum: [suspend, restore] }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200":
+          description: Updated account detail
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserDetail" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /admin/verifications/{verificationId}/actions:
+    parameters: [{ name: verificationId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [admin]
+      operationId: decideVerification
+      summary: Approve or decline an organizer's business details, or withdraw an approval
+      description: >-
+        verify and decline_verification answer details that are waiting; withdraw_verification
+        ends an approval. The organizer is notified and sees the reason unless it is an
+        approval. 409 when the details are not the organizer's newest or are not in the
+        state the action needs.
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [verify, decline_verification, withdraw_verification] }
                 reason: { type: string, minLength: 1, maxLength: 1000 }
       responses:
         "200":
@@ -2771,20 +2840,53 @@ components:
               created_at: { type: string, format: date-time }
     AdminUser:
       type: object
-      required: [id, type, full_name, organization, status, open_reports, created_at]
+      required: [id, type, full_name, organization, status, verification, open_reports, created_at]
       properties:
         id: { type: string, format: uuid }
         type: { type: string, enum: [attendee, organizer] }
         full_name: { type: string }
         organization: { type: [string, "null"], description: "Organizers only" }
         status: { type: string, enum: [active, suspended] }
+        verification: { type: [string, "null"], enum: [pending, approved, declined, null], description: "Organizers who sent business details only" }
         open_reports: { type: integer }
         created_at: { type: string, format: date-time }
+    BusinessType: { type: string, enum: [individual, registered] }
+    OrganizerVerification:
+      type: object
+      required: [id, business_type, legal_name, registration_number, address, status, decline_reason, submitted_at, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        business_type: { $ref: "#/components/schemas/BusinessType" }
+        legal_name: { type: string }
+        registration_number: { type: [string, "null"], description: "Set for a registered business only" }
+        address: { type: string }
+        status: { type: string, enum: [pending, approved, declined] }
+        decline_reason: { type: [string, "null"], description: "Why it was declined or withdrawn, in the administrator's words" }
+        submitted_at: { type: string, format: date-time }
+        decided_at: { type: [string, "null"], format: date-time }
+    OrganizerVerificationState:
+      type: object
+      required: [verification]
+      properties:
+        verification: { oneOf: [{ $ref: "#/components/schemas/OrganizerVerification" }, { type: "null" }] }
+    AdminVerification:
+      description: The details sent for review, with the public parts of the business profile that help check them
+      allOf:
+        - $ref: "#/components/schemas/OrganizerVerification"
+        - type: object
+          required: [website, city, country_code]
+          properties:
+            website: { type: [string, "null"] }
+            city: { type: [string, "null"] }
+            country_code: { type: string }
     AdminUserDetail:
       type: object
-      required: [user, reports, actions]
+      required: [user, verification, reports, actions]
       properties:
         user: { $ref: "#/components/schemas/AdminUser" }
+        verification:
+          description: The newest business details an organizer sent
+          oneOf: [{ $ref: "#/components/schemas/AdminVerification" }, { type: "null" }]
         reports: { type: array, description: "The newest 50 reports about the account", items: { $ref: "#/components/schemas/Report" } }
         actions:
           type: array
@@ -2793,7 +2895,7 @@ components:
             type: object
             required: [action, reason, admin_name, created_at]
             properties:
-              action: { type: string, enum: [dismiss, warn, remove_membership, suspend, restore] }
+              action: { type: string, enum: [dismiss, warn, remove_membership, suspend, restore, verify, decline_verification, withdraw_verification] }
               reason: { type: string }
               admin_name: { type: string }
               created_at: { type: string, format: date-time }
@@ -2843,7 +2945,7 @@ components:
               created_at: { type: string, format: date-time }
     NotificationKind:
       type: string
-      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received, event_taken_down, event_put_back]
+      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received, event_taken_down, event_put_back, verification_submitted, verification_decided]
       description: |
         question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
         The rest have no preference switch, and their text gives any number:
@@ -2854,6 +2956,8 @@ components:
         - question_asked: to the organizer for new attendee questions (subject_id the newest), merged per event while unread.
         - report_received: to administrators for new safety reports (subject_id the newest), merged while unread.
         - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
+        - verification_submitted: to administrators when an organizer sends business details (subject_id is the organizer's account), merged per organizer while unread.
+        - verification_decided: to the organizer when their business details are approved, declined or the approval is withdrawn.
     Notification:
       type: object
       required: [id, kind, created_at, read]

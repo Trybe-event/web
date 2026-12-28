@@ -127,6 +127,9 @@ function harness(
     "@/components/auth/signed-in-devices": {
       SignedInDevices: () => React.createElement("p", null, "Devices"),
     },
+    "@/components/organizer/verification": {
+      OrganizerVerification: () => null,
+    },
     ...dependencies,
   })[exportName];
   let tree;
@@ -453,7 +456,7 @@ test("new organizer sections guard the account before accessing event data or re
       "@/components/organizer/event-form": {},
       "@/components/organizer/event-settings": {},
     });
-    await assert.rejects(Page(), /redirect:wrong-account/);
+    await assert.rejects(Page({}), /redirect:wrong-account/);
     assert.equal(dataCalls, 0);
   }
 });

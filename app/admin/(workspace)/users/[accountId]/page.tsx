@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Day, DecisionsCard, ReportsCard } from "@/components/admin/history";
+import { VerificationCard } from "@/components/admin/verification-card";
 import { Alert, Badge, ButtonLink } from "@/components/ui";
 import { loadUser } from "@/lib/admin";
 import { AccountAction } from "./account-action";
@@ -20,7 +21,7 @@ export default async function UserPage({
         <ButtonLink href="/admin/users">Back to users</ButtonLink>
       </Alert>
     );
-  const { user, reports, actions } = detail;
+  const { user, verification, reports, actions } = detail;
   return (
     <section className="space-y-4 py-6" aria-labelledby="user-heading">
       <ButtonLink href="/admin/users" variant="secondary">
@@ -47,6 +48,7 @@ export default async function UserPage({
         <AccountAction user={user} />
       </header>
 
+      {verification && <VerificationCard verification={verification} />}
       {user.type === "attendee" && (
         <ReportsCard title="Reports about this person" reports={reports} />
       )}
