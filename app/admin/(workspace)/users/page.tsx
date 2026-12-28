@@ -63,9 +63,7 @@ export default async function UsersPage({
           <option value="">Any status</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
-          <option value="awaiting_verification">
-            Waiting for verification
-          </option>
+          <option value="awaiting_verification">To verify</option>
         </Select>
         <Button type="submit">Search</Button>
       </Form>
