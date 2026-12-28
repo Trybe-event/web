@@ -68,7 +68,12 @@ export const STATUS_LABELS: Record<Schemas["ReportStatus"], string> = {
 
 // Past tense, for the record of decisions about an account or an event.
 export const DECISION_LABELS: Record<
-  ReportAction | "restore" | "put_back",
+  | ReportAction
+  | "restore"
+  | "put_back"
+  | "verify"
+  | "decline_verification"
+  | "withdraw_verification",
   string
 > = {
   dismiss: "Dismissed a report",
@@ -78,4 +83,7 @@ export const DECISION_LABELS: Record<
   restore: "Restored",
   take_down: "Taken down",
   put_back: "Put back",
+  verify: "Verified",
+  decline_verification: "Verification declined",
+  withdraw_verification: "Verification withdrawn",
 };

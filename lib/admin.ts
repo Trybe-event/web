@@ -105,7 +105,12 @@ export function userQuery(raw: RawQuery): UserQuery {
   const query: UserQuery = searchQuery(raw);
   const [type, status] = [param(raw, "type"), param(raw, "status")];
   if (type === "attendee" || type === "organizer") query.type = type;
-  if (status === "active" || status === "suspended") query.status = status;
+  if (
+    status === "active" ||
+    status === "suspended" ||
+    status === "awaiting_verification"
+  )
+    query.status = status;
   return query;
 }
 

@@ -195,6 +195,9 @@ test("the user search keeps known filters and drops the rest", () => {
     plain(userQuery({ q: "", type: "admin", status: ["active", "x"] })),
     {},
   );
+  assert.deepEqual(plain(userQuery({ status: "awaiting_verification" })), {
+    status: "awaiting_verification",
+  });
 });
 
 test("the event search keeps known filters, and bad ids never reach the API", async () => {

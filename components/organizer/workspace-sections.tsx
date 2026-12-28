@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BadgeCheck,
   Bell,
   Building2,
   CreditCard,
@@ -11,6 +12,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { SignedInDevices } from "@/components/auth/signed-in-devices";
+import { OrganizerVerification } from "@/components/organizer/verification";
 import {
   Alert,
   Button,
@@ -282,6 +284,7 @@ export function OrganizerAudience({
 
 const settingSections = [
   { label: "Business", icon: Building2 },
+  { label: "Verification", icon: BadgeCheck },
   { label: "Team", icon: Users },
   { label: "Notifications", icon: Bell },
   { label: "Security", icon: LockKeyhole },
@@ -618,8 +621,16 @@ export function NotificationSettings({
   );
 }
 
-export function OrganizerSettings({ account }: { account: SettingsAccount }) {
-  const [section, setSection] = useState<string>("Business");
+export function OrganizerSettings({
+  account,
+  verification,
+  section: initialSection = "Business",
+}: {
+  account: SettingsAccount;
+  verification?: components["schemas"]["OrganizerVerification"] | null;
+  section?: "Business" | "Verification";
+}) {
+  const [section, setSection] = useState<string>(initialSection);
   const [saved, setSaved] = useState(account);
   return (
     <div className="organizer-settings-layout">
@@ -639,6 +650,9 @@ export function OrganizerSettings({ account }: { account: SettingsAccount }) {
       <div className="space-y-5">
         {section === "Business" && (
           <BusinessProfileForm account={saved} onSaved={setSaved} />
+        )}
+        {section === "Verification" && (
+          <OrganizerVerification initial={verification} />
         )}
         {section === "Team" && (
           <Card>

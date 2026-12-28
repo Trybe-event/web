@@ -54,13 +54,15 @@ const KIND_LABELS: Record<Schemas["Notification"]["kind"], string> = {
   report_received: "Reports",
   event_taken_down: "Event taken down",
   event_put_back: "Event is back",
+  verification_submitted: "Verification",
+  verification_decided: "Verification",
 };
 
 const EMPTY: Record<Workspace, string> = {
   attendee: "Connection requests, replies and event updates show up here.",
   organizer:
     "Registration and check-in milestones and new attendee questions show up here.",
-  admin: "New reports to review show up here.",
+  admin: "New reports and business details to review show up here.",
 };
 
 // The order to act: newest first, like the API list.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import { Alert, Button, Dialog, Field, Textarea } from "@/components/ui";
 import { errorMessage, fieldErrors } from "@/lib/api/client";
@@ -24,6 +24,8 @@ export function ReasonAction({
   send: (reason: string) => Promise<{ response: Response; error?: unknown }>;
 }) {
   const router = useRouter();
+  // A page can hold several of these; each button must submit its own form.
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -75,7 +77,7 @@ export function ReasonAction({
             </Button>
             <Button
               type="submit"
-              form="reason-action"
+              form={formId}
               variant={variant}
               loading={pending}
             >
@@ -84,7 +86,7 @@ export function ReasonAction({
           </>
         }
       >
-        <form id="reason-action" onSubmit={submit} className="space-y-3">
+        <form id={formId} onSubmit={submit} className="space-y-3">
           <Field label="Reason" hint={hint} error={error}>
             {(control) => (
               <Textarea
