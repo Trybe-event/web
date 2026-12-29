@@ -178,7 +178,7 @@ export function PassScanner({
           autoComplete="off"
           autoFocus
         />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" className="shrink-0" disabled={busy}>
           Check in
         </Button>
       </form>

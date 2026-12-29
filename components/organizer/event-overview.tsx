@@ -163,8 +163,8 @@ export function EventOverview({
               : "Your required event details are complete."}
           </p>
           <p className="text-sm text-muted">
-            Registration totals count sign-ups. Physical attendance requires
-            check-in, which is being built.
+            Registration totals count sign-ups. Analytics shows how many people
+            checked in.
           </p>
           {canEdit && (
             <ButtonLink variant="secondary" href={`${root}/edit`}>
