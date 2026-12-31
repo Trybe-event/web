@@ -57,7 +57,6 @@ export const TARGET_LABELS: Record<Schemas["ReportTarget"], string> = {
   profile: "Person",
   message: "Message",
   event: "Event",
-  conversation: "Conversation",
 };
 
 export const STATUS_LABELS: Record<Schemas["ReportStatus"], string> = {

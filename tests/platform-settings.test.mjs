@@ -4,10 +4,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+// The same copy the compiled form uses.
+const { FormProvider, useForm } = require("react-hook-form");
 function compile(file, dependencies = {}, globals = {}) {
   const source = readFileSync(new URL(file, import.meta.url), "utf8");
   const javascript = ts.transpileModule(source, {
@@ -126,4 +129,41 @@ test("saving refreshes the pages only when the API accepted it", async () => {
   assert.deepEqual(refreshed, []);
   assert.equal(await save(async () => ({ data: {} })), undefined);
   assert.deepEqual(refreshed, ["platform"]);
+});
+
+test("the event form offers the platform's categories and keeps one that was removed", () => {
+  const plainInput = () => null;
+  const { EventDetails } = compile("../components/organizer/event-fields.tsx", {
+    "@/components/ui": {
+      Alert: plainInput,
+      Button: plainInput,
+      Input: plainInput,
+      TagInput: plainInput,
+      Textarea: plainInput,
+      Field: ({ children }) =>
+        typeof children === "function" ? children({}) : children,
+      Select: ({ value, onChange, children }) =>
+        createElement("select", { value, onChange }, children),
+    },
+    "@/lib/api/client": {},
+    "@/lib/event-time": {},
+    "./event-editor-context": {
+      useEventEditor: () => ({ setSectionBusy() {} }),
+    },
+  });
+  const Form = ({ category }) =>
+    createElement(
+      FormProvider,
+      useForm({ defaultValues: { category } }),
+      createElement(EventDetails, { categories: ["Music", "Tech"] }),
+    );
+  const options = (category) =>
+    [
+      ...renderToStaticMarkup(createElement(Form, { category })).matchAll(
+        /<option value="([^"]*)"( selected="")?>/g,
+      ),
+    ].map(([, value, selected]) => (selected ? `*${value}` : value));
+  assert.deepEqual(options(null), ["*", "Music", "Tech"]);
+  assert.deepEqual(options("Tech"), ["", "Music", "*Tech"]);
+  assert.deepEqual(options("Opera"), ["", "*Opera", "Music", "Tech"]);
 });
