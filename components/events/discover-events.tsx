@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Badge, Button, Card, Select } from "@/components/ui";
 import type { Schemas } from "@/lib/api/client";
 import { serverApi } from "@/lib/api/server";
-import { eventCategories } from "@/lib/event-form";
 import { routes } from "@/lib/routes";
 
 // Discover filters live in the page address, so a filtered view can be shared and
@@ -25,6 +24,7 @@ const STATUS_OPTIONS = [
 
 export function discoverFilters(
   params: Record<string, string | string[] | undefined>,
+  categories: string[],
 ): DiscoverFilters {
   const one = (name: string) =>
     typeof params[name] === "string" ? (params[name] as string) : undefined;
@@ -33,9 +33,7 @@ export function discoverFilters(
   const status = one("status");
   const price = one("price");
   return {
-    category: eventCategories.some((c) => c === category)
-      ? category
-      : undefined,
+    category: category && categories.includes(category) ? category : undefined,
     format:
       format === "physical" || format === "virtual" || format === "hybrid"
         ? format
@@ -97,9 +95,11 @@ async function loadDiscoverEvents(): Promise<DiscoverEvent[] | null> {
 // reviewing what the event will see.
 export async function DiscoverEvents({
   joinedSlugs,
+  categories,
   filters = {},
 }: {
   joinedSlugs: Set<string>;
+  categories: string[];
   filters?: DiscoverFilters;
 }) {
   const all = await loadDiscoverEvents();
@@ -149,7 +149,7 @@ export async function DiscoverEvents({
           Category
           <Select name="category" defaultValue={filters.category ?? ""}>
             <option value="">All categories</option>
-            {eventCategories.map((category) => (
+            {categories.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>

@@ -2,8 +2,10 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { DM_Sans, Manrope } from "next/font/google";
+import { Suspense } from "react";
 
 import { DevelopmentApiMockProvider } from "@/components/development-api-mock-provider";
+import { PlatformBanner } from "@/components/platform-banner";
 import { authConfigured } from "@/lib/auth-config";
 import { parseThemePreference } from "@/lib/theme";
 
@@ -67,6 +69,9 @@ export default async function RootLayout({
       className={`${dmSans.variable} ${manrope.variable}`}
     >
       <body className="antialiased">
+        <Suspense>
+          <PlatformBanner />
+        </Suspense>
         <DevelopmentApiMockProvider>{children}</DevelopmentApiMockProvider>
       </body>
     </html>

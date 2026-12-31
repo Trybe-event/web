@@ -19,13 +19,16 @@ export const VIEWER_TAGS: Record<LogViewer, ActivityTag[]> = {
   attendee: ["auth", "activity", "navigation"],
 };
 
-const EMAIL_KINDS: Record<string, string> = {
+export const EMAIL_KINDS: Record<string, string> &
+  Record<Schemas["SwitchableEmail"], string> = {
   welcome: "Welcome",
   registration: "Registration",
+  entry_pass: "Entry pass",
   event_created: "Event created",
   event_started: "Event started",
   event_ending: "Event ending",
   end_reminder: "End reminder",
+  event_auto_ended: "Event ended by Trybe",
   organizer_summary: "Organizer summary",
   attendee_summary: "Attendee summary",
   event_report: "Event report",
@@ -35,6 +38,25 @@ const EMAIL_KINDS: Record<string, string> = {
 function text(detail: Record<string, unknown>, key: string): string {
   const value = detail[key];
   return typeof value === "string" ? value : "";
+}
+
+// settingsChange says what an administrator changed, in the order of the settings page.
+function settingsChange(d: Record<string, unknown>): string {
+  const list = (key: string, names?: Record<string, string>) =>
+    Array.isArray(d[key])
+      ? d[key].map((item) => names?.[String(item)] ?? String(item)).join(", ")
+      : "";
+  const parts = [
+    typeof d.banner === "string" &&
+      (d.banner ? `Banner: ${d.banner}` : "Took the banner down"),
+    typeof d.signups_open === "boolean" &&
+      (d.signups_open ? "Opened sign-ups" : "Paused sign-ups"),
+    list("categories_added") && `Added ${list("categories_added")}`,
+    list("categories_removed") && `Removed ${list("categories_removed")}`,
+    list("emails_off") && `Emails off: ${list("emails_off", EMAIL_KINDS)}`,
+    list("emails_on") && `Emails on: ${list("emails_on", EMAIL_KINDS)}`,
+  ];
+  return parts.filter(Boolean).join(" · ");
 }
 
 // describe turns a log entry into one short line and an optional detail line.
@@ -141,6 +163,8 @@ export function describe(entry: ActivityEntry): {
       return { title: `Trybe featured ${event}` };
     case "admin.unfeature":
       return { title: `Trybe stopped featuring ${event}` };
+    case "admin.settings_changed":
+      return { title: "Changed platform settings", meta: settingsChange(d) };
     case "admin.two_step_reset":
       return { title: "Two-step verification reset" };
     case "system.error":

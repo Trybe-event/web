@@ -157,6 +157,7 @@ test("event pages do not load statistics or program before ownership is confirme
         "@/components/events/program-view": {},
         "@/components/organizer/event-share": {},
         "@/components/organizer/event-fields": {},
+        "@/lib/platform": {},
         "@/components/organizer/event-form": {},
         "@/components/organizer/event-settings": {},
         "@/components/ui": {},

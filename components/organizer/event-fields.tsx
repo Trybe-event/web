@@ -11,7 +11,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api/client";
-import { eventCategories, type EventDraft } from "@/lib/event-form";
+import type { EventDraft } from "@/lib/event-form";
 import { eventTimeToISO, localEventTime } from "@/lib/event-time";
 import { useEventEditor } from "./event-editor-context";
 
@@ -225,7 +225,7 @@ export function EventBasics() {
     </div>
   );
 }
-export function EventDetails() {
+export function EventDetails({ categories }: { categories: string[] }) {
   const form = useFormContext<EventDraft>();
   const { setSectionBusy } = useEventEditor();
   const [uploadStatus, setUploadStatus] = useState<string>();
@@ -319,19 +319,31 @@ export function EventDetails() {
         error={form.formState.errors.category?.message}
       >
         {(props) => (
-          <Select
-            {...props}
-            {...form.register("category", {
-              setValueAs: (value) => value || null,
-            })}
-          >
-            <option value="">Choose a category</option>
-            {eventCategories.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={form.control}
+            name="category"
+            render={({ field }) => (
+              <Select
+                {...props}
+                {...field}
+                value={field.value ?? ""}
+                onChange={(change) =>
+                  field.onChange(change.target.value || null)
+                }
+              >
+                <option value="">Choose a category</option>
+                {/* An event keeps a category that has since left the list. */}
+                {field.value && !categories.includes(field.value) && (
+                  <option value={field.value}>{field.value}</option>
+                )}
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </Select>
+            )}
+          />
         )}
       </Field>
       <Field

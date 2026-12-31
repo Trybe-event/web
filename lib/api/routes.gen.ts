@@ -2,6 +2,7 @@
 export const CONTRACT_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ["GET", "/healthz"],
   ["GET", "/readyz"],
+  ["GET", "/platform"],
   ["GET", "/me/account"],
   ["PUT", "/me/account"],
   ["POST", "/accounts/organizer"],
@@ -91,6 +92,8 @@ export const CONTRACT_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ["DELETE", "/blocks/{attendeeId}"],
   ["POST", "/reports"],
   ["GET", "/admin/overview"],
+  ["GET", "/admin/settings"],
+  ["PATCH", "/admin/settings"],
   ["GET", "/admin/activity"],
   ["POST", "/admin/two-step/setup"],
   ["POST", "/admin/two-step/confirm"],

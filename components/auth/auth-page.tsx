@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { workspacePath, type AccountType } from "@/lib/account";
+import { loadPlatform } from "@/lib/platform";
 import { routes, withEventParam, withTeamParam } from "@/lib/routes";
 import { getSession } from "@/lib/session";
 
@@ -40,6 +41,11 @@ export async function AuthPage({
   if (sessionState.kind === "unbound")
     redirect(withEventParam(`${workspacePath(type)}/complete`, eventSlug));
   const isSignUp = mode === "sign-up";
+  const paused =
+    isSignUp &&
+    !inviteId &&
+    sessionState.kind === "signed-out" &&
+    !(await loadPlatform()).signups_open;
   const isBusinessSignup = isSignUp && type === "organizer" && !inviteId;
   const workspaceRoute = workspacePath(type);
   const introduction = (
@@ -70,7 +76,14 @@ export async function AuthPage({
   return (
     <AuthShell type={type}>
       {sessionState.kind !== "signed-out" && introduction}
-      {sessionState.kind === "unconfigured" ? (
+      {paused ? (
+        <>
+          <h2>New sign-ups are paused.</h2>
+          <p className="auth-intro">
+            You can&apos;t create an account right now. Please try again later.
+          </p>
+        </>
+      ) : sessionState.kind === "unconfigured" ? (
         <div className="auth-unavailable">
           {isBusinessSignup &&
             [

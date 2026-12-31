@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What every page needs to know about Trybe right now
+         * @description The banner, whether new accounts can be created, and the event categories. Nothing about any person.
+         */
+        get: operations["getPlatform"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/account": {
         parameters: {
             query?: never;
@@ -1409,6 +1429,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The platform settings */
+        get: operations["getPlatformSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change platform settings
+         * @description Only the fields sent are changed, and each change is written to the activity log. A change made from an older version is refused (409), so two administrators cannot overwrite each other. Pausing sign-ups refuses new attendee and organizer accounts (signups_paused); existing people and invited teammates are not affected. An event keeps its category when that category leaves the list. An email that would have been sent while its kind is off is skipped, not sent later.
+         */
+        patch: operations["updatePlatformSettings"];
+        trace?: never;
+    };
     "/admin/activity": {
         parameters: {
             query?: never;
@@ -1941,7 +1982,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
-            /** @description Stable machine code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, account_type_conflict, registration_closed, not_member, blocked, networking_closed, rate_limited */
+            /** @description Stable machine code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, account_type_conflict, signups_paused, registration_closed, not_member, blocked, networking_closed, rate_limited */
             code: string;
             message: string;
             /** @description Field name to message, for validation errors */
@@ -2007,7 +2048,7 @@ export interface components {
             /** Format: uuid */
             event_id: string | null;
             event_name: string | null;
-            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email); account_id and reason for administrator decisions about an account; role for team changes; scanner (the helper's name) for a check-in through a helper link. */
+            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email); account_id and reason for administrator decisions about an account; role for team changes; scanner (the helper's name) for a check-in through a helper link; banner, signups_open, categories_added, categories_removed, emails_off, emails_on for a platform settings change. */
             detail: Record<string, never>;
         };
         Account: {
@@ -2186,7 +2227,7 @@ export interface components {
             networking_opens_at?: string | null;
             /** Format: date-time */
             networking_closes_at?: string | null;
-            /** @description One of the fixed categories, e.g. Technology, Music, Business & Professional */
+            /** @description One of the categories in GET /platform, e.g. Technology or Music; an event keeps one that has since left the list */
             category?: string | null;
             /**
              * @description review holds every registration as pending until the organizer decides
@@ -2540,6 +2581,23 @@ export interface components {
             total: number;
             last_30_days: number;
             previous_30_days: number;
+        };
+        Platform: {
+            /** @description A message for everyone at the top of every page */
+            banner: string | null;
+            signups_open: boolean;
+            /** @description The categories an event can choose from */
+            categories: string[];
+        };
+        /**
+         * @description Team invitations and event reports are not listed, because someone asked for each of them
+         * @enum {string}
+         */
+        SwitchableEmail: "welcome" | "registration" | "entry_pass" | "attendee_summary" | "event_created" | "event_started" | "event_ending" | "end_reminder" | "event_auto_ended" | "organizer_summary";
+        PlatformSettings: components["schemas"]["Platform"] & {
+            emails_off: components["schemas"]["SwitchableEmail"][];
+            /** Format: int32 */
+            version: number;
         };
         AdminOverview: {
             /** Format: date-time */
@@ -3015,6 +3073,26 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    getPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Platform"];
+                };
+            };
+        };
+    };
     getMyAccount: {
         parameters: {
             query?: never;
@@ -3097,6 +3175,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };
@@ -3132,6 +3211,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };
@@ -5341,6 +5421,63 @@ export interface operations {
                     "application/json": components["schemas"]["AdminOverview"];
                 };
             };
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+        };
+    };
+    updatePlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int32
+                     * @description The version being changed
+                     */
+                    version: number;
+                    /** @description Empty takes the banner down */
+                    banner?: string;
+                    signups_open?: boolean;
+                    categories?: string[];
+                    emails_off?: components["schemas"]["SwitchableEmail"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getAdminActivity: {

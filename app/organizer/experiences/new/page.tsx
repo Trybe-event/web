@@ -5,12 +5,14 @@ import {
   WorkspaceShell,
   WorkspaceUnavailable,
 } from "@/components/auth/workspace";
+import { loadPlatform } from "@/lib/platform";
 import { requireAccount, requireRole } from "@/lib/session";
 
 export default async function NewExperiencePage() {
   const access = await requireAccount("organizer");
   if ("unavailable" in access) return <WorkspaceUnavailable type="organizer" />;
   requireRole(access.account, "admin");
+  const { categories } = await loadPlatform();
   return (
     <WorkspaceShell type="organizer" organizerAccount={access.account}>
       <section className="organizer-section-heading">
@@ -24,7 +26,7 @@ export default async function NewExperiencePage() {
       <EventForm
         organizerId={access.account.id}
         basics={<EventBasics />}
-        details={<EventDetails />}
+        details={<EventDetails categories={categories} />}
         settings={<EventSettings reviewOnly />}
       />
     </WorkspaceShell>

@@ -72,6 +72,20 @@ paths:
         "200": { $ref: "#/components/responses/Status" }
         "503": { $ref: "#/components/responses/Error" }
 
+  /platform:
+    get:
+      tags: [system]
+      operationId: getPlatform
+      summary: What every page needs to know about Trybe right now
+      description: The banner, whether new accounts can be created, and the event categories. Nothing about any person.
+      x-account: public
+      x-milestone: V2-3
+      security: []
+      responses:
+        "200":
+          description: Current state
+          content: { application/json: { schema: { $ref: "#/components/schemas/Platform" } } }
+
   # ------------------------------------------------------------------ accounts
   /me/account:
     get:
@@ -121,6 +135,7 @@ paths:
           description: Bound
           content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
         "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
   /accounts/attendee:
     post:
@@ -140,6 +155,7 @@ paths:
           description: Bound
           content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
         "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
   /me:
     delete:
@@ -1651,6 +1667,49 @@ paths:
         "200":
           description: Platform totals
           content: { application/json: { schema: { $ref: "#/components/schemas/AdminOverview" } } }
+  /admin/settings:
+    get:
+      tags: [admin]
+      operationId: getPlatformSettings
+      summary: The platform settings
+      x-account: admin
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSettings" } } }
+    patch:
+      tags: [admin]
+      operationId: updatePlatformSettings
+      summary: Change platform settings
+      description: >-
+        Only the fields sent are changed, and each change is written to the activity log.
+        A change made from an older version is refused (409), so two administrators cannot
+        overwrite each other. Pausing sign-ups refuses new attendee and organizer accounts
+        (signups_paused); existing people and invited teammates are not affected. An event
+        keeps its category when that category leaves the list. An email that would have been
+        sent while its kind is off is skipped, not sent later.
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, format: int32, description: The version being changed }
+                banner: { type: string, maxLength: 200, description: Empty takes the banner down }
+                signups_open: { type: boolean }
+                categories: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 60 } }
+                emails_off: { type: array, items: { $ref: "#/components/schemas/SwitchableEmail" } }
+      responses:
+        "200":
+          description: The settings after the change
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSettings" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /admin/activity:
     get:
       tags: [admin]
@@ -2288,7 +2347,7 @@ components:
       properties:
         code:
           type: string
-          description: Stable machine code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, account_type_conflict, registration_closed, not_member, blocked, networking_closed, rate_limited
+          description: Stable machine code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, account_type_conflict, signups_paused, registration_closed, not_member, blocked, networking_closed, rate_limited
         message: { type: string }
         fields:
           type: object
@@ -2374,7 +2433,9 @@ components:
             sessions; path for page visits; method, route, status, request_id, account_id for
             server errors; job and error for job failures; attempts (and kind, state for email);
             account_id and reason for administrator decisions about an account; role for team
-            changes; scanner (the helper's name) for a check-in through a helper link.
+            changes; scanner (the helper's name) for a check-in through a helper link; banner,
+            signups_open, categories_added, categories_removed, emails_off, emails_on for a
+            platform settings change.
     Account:
       type: object
       required: [id, type, full_name, created_at]
@@ -2553,7 +2614,7 @@ components:
         registration_closes_at: { type: [string, "null"], format: date-time }
         networking_opens_at: { type: [string, "null"], format: date-time }
         networking_closes_at: { type: [string, "null"], format: date-time }
-        category: { type: [string, "null"], description: "One of the fixed categories, e.g. Technology, Music, Business & Professional" }
+        category: { type: [string, "null"], description: "One of the categories in GET /platform, e.g. Technology or Music; an event keeps one that has since left the list" }
         approval_mode: { type: string, enum: [automatic, review], description: review holds every registration as pending until the organizer decides }
         capacity: { type: [integer, "null"], minimum: 1, maximum: 100000, description: Most admitted attendees; null means no limit }
         waitlist_enabled: { type: boolean, description: "When full, new registrations wait and are admitted in order as places free up" }
@@ -2859,6 +2920,25 @@ components:
         total: { type: integer }
         last_30_days: { type: integer }
         previous_30_days: { type: integer }
+    Platform:
+      type: object
+      required: [banner, signups_open, categories]
+      properties:
+        banner: { type: [string, "null"], description: A message for everyone at the top of every page }
+        signups_open: { type: boolean }
+        categories: { type: array, items: { type: string }, description: The categories an event can choose from }
+    SwitchableEmail:
+      type: string
+      description: Team invitations and event reports are not listed, because someone asked for each of them
+      enum: [welcome, registration, entry_pass, attendee_summary, event_created, event_started, event_ending, end_reminder, event_auto_ended, organizer_summary]
+    PlatformSettings:
+      allOf:
+        - { $ref: "#/components/schemas/Platform" }
+        - type: object
+          required: [emails_off, version]
+          properties:
+            emails_off: { type: array, items: { $ref: "#/components/schemas/SwitchableEmail" } }
+            version: { type: integer, format: int32 }
     AdminOverview:
       type: object
       required: [users, events, registrations, check_ins, connections, messages, generated_at]

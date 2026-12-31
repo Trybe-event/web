@@ -33,7 +33,6 @@ const { discoverFilters, matchesFilters } = compile(
     "@/lib/routes": {},
     "next/link": {},
     "lucide-react": {},
-    "@/lib/event-form": { eventCategories: ["Technology", "Music"] },
   },
 );
 
@@ -41,20 +40,26 @@ test("discover filters accept only known values from the address", () => {
   assert.deepEqual(
     JSON.parse(
       JSON.stringify(
-        discoverFilters({
-          category: "Technology",
-          format: "virtual",
-          open: "1",
-        }),
+        discoverFilters(
+          {
+            category: "Technology",
+            format: "virtual",
+            open: "1",
+          },
+          ["Technology", "Music"],
+        ),
       ),
     ),
     { category: "Technology", format: "virtual", openOnly: true },
   );
-  const junk = discoverFilters({
-    category: "<script>",
-    format: "teleport",
-    open: "yes",
-  });
+  const junk = discoverFilters(
+    {
+      category: "<script>",
+      format: "teleport",
+      open: "yes",
+    },
+    ["Technology", "Music"],
+  );
   assert.equal(junk.category, undefined);
   assert.equal(junk.format, undefined);
   assert.equal(junk.openOnly, false);

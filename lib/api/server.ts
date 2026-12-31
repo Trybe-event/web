@@ -17,12 +17,15 @@ export function apiBaseUrl(): string {
   return url.replace(/\/$/, "");
 }
 
+export function proxyHeaders(): Record<string, string> {
+  const secret = process.env.PROXY_SHARED_SECRET;
+  return secret ? { [PROXY_SECRET_HEADER]: secret } : {};
+}
+
 export async function serverApi() {
   const token = authConfigured() ? await (await auth()).getToken() : null;
-  const headers: Record<string, string> = {};
+  const headers = proxyHeaders();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (process.env.PROXY_SHARED_SECRET)
-    headers[PROXY_SECRET_HEADER] = process.env.PROXY_SHARED_SECRET;
   return createClient<paths>({
     baseUrl: apiBaseUrl(),
     headers,

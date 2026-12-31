@@ -1,33 +1,6 @@
 import { z } from "zod";
 import type { Schemas } from "./api/client";
 
-// Mirrors the API's fixed category list (internal/events/patch.go).
-export const eventCategories = [
-  "Business & Professional",
-  "Entrepreneurship & Startups",
-  "Finance & Investing",
-  "Technology",
-  "AI & Data",
-  "Science & Research",
-  "Education & Learning",
-  "Career & Jobs",
-  "Community & Culture",
-  "Government & Politics",
-  "Charity & Causes",
-  "Health & Wellness",
-  "Sports & Fitness",
-  "Food & Drink",
-  "Music",
-  "Film, Media & Entertainment",
-  "Performing Arts",
-  "Visual Arts",
-  "Fashion & Beauty",
-  "Design & Creativity",
-  "Faith & Spirituality",
-  "Travel & Outdoor",
-  "Other",
-] as const;
-
 const timestamp = z
   .string()
   .refine(

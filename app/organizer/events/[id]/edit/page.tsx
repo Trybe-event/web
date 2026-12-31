@@ -2,6 +2,7 @@ import { EventBasics, EventDetails } from "@/components/organizer/event-fields";
 import { EventForm } from "@/components/organizer/event-form";
 import { EventSettings } from "@/components/organizer/event-settings";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { loadPlatform } from "@/lib/platform";
 import { requireRole } from "@/lib/session";
 import { isDraft } from "@/lib/event-lifecycle";
 export default async function EditEventPage({
@@ -13,6 +14,7 @@ export default async function EditEventPage({
   const owned = await loadOwnedEvent(eventId);
   if (!owned) return null;
   requireRole(owned.account, "admin");
+  const { categories } = await loadPlatform();
   return (
     <>
       <header className="organizer-event-heading">
@@ -29,7 +31,7 @@ export default async function EditEventPage({
         organizerId={owned.account.id}
         eventId={eventId}
         basics={<EventBasics />}
-        details={<EventDetails />}
+        details={<EventDetails categories={categories} />}
         settings={<EventSettings reviewOnly />}
       />
     </>
