@@ -16,17 +16,20 @@ import { isDraft } from "@/lib/event-lifecycle";
 
 export function EventOverview({
   event,
+  canEdit,
   summary,
   program,
   trend,
 }: {
   event: Schemas["Event"];
+  canEdit: boolean;
   summary: OrganizerEvent | null;
   program: Schemas["Program"] | null;
   trend: RegistrationPoint[] | null;
 }) {
   const root = `/organizer/events/${encodeURIComponent(event.id)}`;
   const sessions = program?.days.flatMap((day) => day.sessions);
+  const settingUp = isDraft(event) && canEdit;
   const incomplete = Object.keys(
     publicationErrors(eventDraftValues(event)),
   ).length;
@@ -37,19 +40,19 @@ export function EventOverview({
           <EventStatusBadges event={event} />
           <h1>{event.name || "Untitled event"}</h1>
           <p>
-            {isDraft(event)
+            {settingUp
               ? "Bring your event together, then review and publish."
               : "Your event, your community, all in one place."}
           </p>
         </div>
         <ButtonLink
-          href={isDraft(event) ? `${root}/edit` : `${root}/preview`}
+          href={settingUp ? `${root}/edit` : `${root}/preview`}
           variant="secondary"
         >
-          {isDraft(event) ? "Continue setup" : "View event page"}
+          {settingUp ? "Continue setup" : "View event page"}
         </ButtonLink>
       </header>
-      <EndEventPrompt event={event} />
+      {canEdit && <EndEventPrompt event={event} />}
       <section className="organizer-event-metrics" aria-label="Event summary">
         <Card>
           <span>Registrations</span>
@@ -89,53 +92,55 @@ export function EventOverview({
           changed. <RetryDashboard />
         </Alert>
       )}
-      <Card className="organizer-event-checklist">
-        <h2>
-          {isDraft(event)
-            ? "Get ready to publish"
-            : "Make the most of your event"}
-        </h2>
-        <Link href={`${root}/edit`}>
-          <ListChecks size={18} aria-hidden="true" />
-          <span>
-            <strong>Event details</strong>
-            <small>
-              {incomplete
-                ? `${incomplete} required fields need attention`
-                : "Required details complete"}
-            </small>
-          </span>
-          <span>Open setup</span>
-        </Link>
-        <Link href={`${root}/edit?step=experience`}>
-          <CalendarDays size={18} aria-hidden="true" />
-          <span>
-            <strong>Agenda &amp; lineup</strong>
-            <small>Add days, sessions, times and speakers</small>
-          </span>
-          <span>Edit program</span>
-        </Link>
-        <Link href={`${root}/edit?step=page`}>
-          <ImageIcon size={18} aria-hidden="true" />
-          <span>
-            <strong>Event page</strong>
-            <small>Review your cover and invitation</small>
-          </span>
-          <span>Preview</span>
-        </Link>
-        <Link href={`${root}/share`}>
-          <Share2 size={18} aria-hidden="true" />
-          <span>
-            <strong>Bring your people</strong>
-            <small>
-              {isDraft(event)
-                ? "Your link and QR become available after publication"
-                : "Share your event link and QR code"}
-            </small>
-          </span>
-          <span>Reach</span>
-        </Link>
-      </Card>
+      {canEdit && (
+        <Card className="organizer-event-checklist">
+          <h2>
+            {isDraft(event)
+              ? "Get ready to publish"
+              : "Make the most of your event"}
+          </h2>
+          <Link href={`${root}/edit`}>
+            <ListChecks size={18} aria-hidden="true" />
+            <span>
+              <strong>Event details</strong>
+              <small>
+                {incomplete
+                  ? `${incomplete} required fields need attention`
+                  : "Required details complete"}
+              </small>
+            </span>
+            <span>Open setup</span>
+          </Link>
+          <Link href={`${root}/edit?step=experience`}>
+            <CalendarDays size={18} aria-hidden="true" />
+            <span>
+              <strong>Agenda &amp; lineup</strong>
+              <small>Add days, sessions, times and speakers</small>
+            </span>
+            <span>Edit program</span>
+          </Link>
+          <Link href={`${root}/edit?step=page`}>
+            <ImageIcon size={18} aria-hidden="true" />
+            <span>
+              <strong>Event page</strong>
+              <small>Review your cover and invitation</small>
+            </span>
+            <span>Preview</span>
+          </Link>
+          <Link href={`${root}/share`}>
+            <Share2 size={18} aria-hidden="true" />
+            <span>
+              <strong>Bring your people</strong>
+              <small>
+                {isDraft(event)
+                  ? "Your link and QR become available after publication"
+                  : "Share your event link and QR code"}
+              </small>
+            </span>
+            <span>Reach</span>
+          </Link>
+        </Card>
+      )}
       <div className="organizer-event-two-column">
         <Card className="space-y-4">
           <h2>Registration trend</h2>
@@ -158,12 +163,14 @@ export function EventOverview({
               : "Your required event details are complete."}
           </p>
           <p className="text-sm text-muted">
-            Registration totals count sign-ups. Physical attendance requires
-            check-in, which is being built.
+            Registration totals count sign-ups. Analytics shows how many people
+            checked in.
           </p>
-          <ButtonLink variant="secondary" href={`${root}/edit`}>
-            Manage event setup
-          </ButtonLink>
+          {canEdit && (
+            <ButtonLink variant="secondary" href={`${root}/edit`}>
+              Manage event setup
+            </ButtonLink>
+          )}
         </Card>
       </div>
     </>

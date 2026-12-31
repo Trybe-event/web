@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { SignedInDevices } from "@/components/auth/signed-in-devices";
 import { OrganizerVerification } from "@/components/organizer/verification";
+import { OrganizerTeam } from "./team";
+import { ROLE_LABELS } from "@/lib/team";
 import {
   Alert,
   Button,
@@ -282,14 +284,15 @@ export function OrganizerAudience({
   );
 }
 
+// Teammates manage only their own sign-in; the rest belongs to the business owner.
 const settingSections = [
-  { label: "Business", icon: Building2 },
-  { label: "Verification", icon: BadgeCheck },
-  { label: "Team", icon: Users },
-  { label: "Notifications", icon: Bell },
-  { label: "Security", icon: LockKeyhole },
-  { label: "Payments & payouts", icon: CreditCard },
-] as const;
+  { label: "Business", icon: Building2, ownerOnly: true },
+  { label: "Verification", icon: BadgeCheck, ownerOnly: true },
+  { label: "Team", icon: Users, ownerOnly: true },
+  { label: "Notifications", icon: Bell, ownerOnly: true },
+  { label: "Security", icon: LockKeyhole, ownerOnly: false },
+  { label: "Payments & payouts", icon: CreditCard, ownerOnly: true },
+];
 
 type SettingsAccount = Account;
 type Business = NonNullable<Account["business"]>;
@@ -624,28 +627,33 @@ export function NotificationSettings({
 export function OrganizerSettings({
   account,
   verification,
-  section: initialSection = "Business",
+  section: ownerSection = "Business",
 }: {
   account: SettingsAccount;
   verification?: components["schemas"]["OrganizerVerification"] | null;
   section?: "Business" | "Verification";
 }) {
-  const [section, setSection] = useState<string>(initialSection);
+  const role = account.role ?? "viewer";
+  const [section, setSection] = useState<string>(
+    role === "owner" ? ownerSection : "Security",
+  );
   const [saved, setSaved] = useState(account);
   return (
     <div className="organizer-settings-layout">
       <nav aria-label="Workspace settings" className="organizer-settings-nav">
-        {settingSections.map(({ label, icon: Icon }) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={section === label}
-            onClick={() => setSection(label)}
-          >
-            <Icon size={15} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+        {settingSections
+          .filter(({ ownerOnly }) => role === "owner" || !ownerOnly)
+          .map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={section === label}
+              onClick={() => setSection(label)}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
       </nav>
       <div className="space-y-5">
         {section === "Business" && (
@@ -654,18 +662,7 @@ export function OrganizerSettings({
         {section === "Verification" && (
           <OrganizerVerification initial={verification} />
         )}
-        {section === "Team" && (
-          <Card>
-            <h2 className="text-base font-semibold">Your team</h2>
-            <div className="organizer-team-owner">
-              <strong>{saved.full_name}</strong>
-              <span>Business owner</span>
-            </div>
-            <p className="text-sm text-muted">
-              Team invitations and additional permissions are coming soon.
-            </p>
-          </Card>
-        )}
+        {section === "Team" && <OrganizerTeam ownerName={saved.full_name} />}
         {section === "Notifications" && (
           <NotificationSettings account={saved} onSaved={setSaved} />
         )}
@@ -680,7 +677,7 @@ export function OrganizerSettings({
                 </label>
                 <label>
                   Role
-                  <Input value="Business owner" readOnly />
+                  <Input value={ROLE_LABELS[role]} readOnly />
                 </label>
               </div>
               <p className="mt-4 text-sm text-muted">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventSharePanel } from "@/components/organizer/event-share";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { requireRole } from "@/lib/session";
 import { isDraft } from "@/lib/event-lifecycle";
 export const metadata: Metadata = { title: "Event reach" };
 export default async function ShareEventPage({
@@ -11,6 +12,7 @@ export default async function ShareEventPage({
   const { id } = await params;
   const owned = await loadOwnedEvent(id);
   if (!owned) return null;
+  requireRole(owned.account, "admin");
   const { event } = owned;
   return (
     <>

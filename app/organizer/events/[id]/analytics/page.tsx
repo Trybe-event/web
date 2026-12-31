@@ -5,6 +5,7 @@ import { loadOwnedEvent } from "@/lib/organizer-event";
 import { loadEventAnalytics } from "@/lib/organizer-dashboard";
 import { EventAnalyticsView } from "@/components/organizer/event-analytics";
 import { EventReport } from "@/components/organizer/event-report";
+import { hasRole } from "@/lib/team";
 export const metadata: Metadata = { title: "Event analytics" };
 
 const RANGES = new Set(["7d", "30d", "all"]);
@@ -38,7 +39,10 @@ export default async function EventAnalyticsPage({
         basePath={`/organizer/events/${encodeURIComponent(id)}/analytics`}
         report={
           owned.event.status !== "draft" ? (
-            <EventReport eventId={id} />
+            <EventReport
+              eventId={id}
+              canRequest={hasRole(owned.account, "admin")}
+            />
           ) : undefined
         }
       />

@@ -5,13 +5,14 @@ import {
 } from "@/components/auth/workspace";
 import { OrganizerAudience } from "@/components/organizer/workspace-sections";
 import { serverApi } from "@/lib/api/server";
-import { requireAccount } from "@/lib/session";
+import { requireAccount, requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Audience" };
 
 export default async function AudiencePage() {
   const access = await requireAccount("organizer");
   if ("unavailable" in access) return <WorkspaceUnavailable type="organizer" />;
+  requireRole(access.account, "admin");
   const api = await serverApi();
   const { data } = await api
     .GET("/organizer/registrations")

@@ -6,6 +6,7 @@ import {
 import { OrganizerSettings } from "@/components/organizer/workspace-sections";
 import { serverApi } from "@/lib/api/server";
 import { requireAccount } from "@/lib/session";
+import { hasRole } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Workspace settings" };
 
@@ -16,19 +17,23 @@ export default async function SettingsPage({
 }) {
   const access = await requireAccount("organizer");
   if ("unavailable" in access) return <WorkspaceUnavailable type="organizer" />;
-  const result = await (
-    await serverApi()
-  )
-    .GET("/organizer/verification", { signal: AbortSignal.timeout(8000) })
-    .catch(() => undefined);
+  const isOwner = hasRole(access.account, "owner");
+  const result = isOwner
+    ? await (
+        await serverApi()
+      )
+        .GET("/organizer/verification", { signal: AbortSignal.timeout(8000) })
+        .catch(() => undefined)
+    : undefined;
   const { section } = await searchParams;
   return (
     <WorkspaceShell type="organizer" organizerAccount={access.account}>
       <section className="organizer-section-heading">
         <h1>Settings</h1>
         <p>
-          Manage your business, team, communications, account access and
-          payouts.
+          {isOwner
+            ? "Manage your business, team, communications, account access and payouts."
+            : "See your role and manage your own sign-in."}
         </p>
       </section>
       <OrganizerSettings

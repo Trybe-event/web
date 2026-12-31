@@ -3,6 +3,7 @@ import { Card } from "@/components/ui";
 import { EventLifecycle } from "@/components/organizer/event-lifecycle";
 import { DeleteDraft } from "@/components/organizer/delete-draft";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { requireRole } from "@/lib/session";
 import { isDraft } from "@/lib/event-lifecycle";
 export const metadata: Metadata = { title: "Event settings" };
 export default async function EventSettingsPage({
@@ -13,6 +14,7 @@ export default async function EventSettingsPage({
   const { id } = await params;
   const owned = await loadOwnedEvent(id);
   if (!owned) return null;
+  requireRole(owned.account, "admin");
   const { event } = owned;
   return (
     <div className="space-y-6">

@@ -23,11 +23,18 @@ export function DashboardLoading() {
   );
 }
 
-function EventRow({ event }: { event: OrganizerEvent }) {
+function EventRow({
+  event,
+  canEdit,
+}: {
+  event: OrganizerEvent;
+  canEdit: boolean;
+}) {
   const draft = isDraft(event);
-  const destination = draft
-    ? `/organizer/events/${encodeURIComponent(event.id)}/edit`
-    : `/organizer/events/${encodeURIComponent(event.id)}`;
+  const destination =
+    draft && canEdit
+      ? `/organizer/events/${encodeURIComponent(event.id)}/edit`
+      : `/organizer/events/${encodeURIComponent(event.id)}`;
   return (
     <Card className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 md:grid-cols-[6rem_minmax(0,1fr)]">
       <EventThumbnail imageUrl={event.image_url} name={event.name} />
@@ -57,7 +64,9 @@ function EventRow({ event }: { event: OrganizerEvent }) {
             {event.registrations.toLocaleString("en")}{" "}
             {event.registrations === 1 ? "registration" : "registrations"}
           </p>
-          {draft && <DeleteDraft eventId={event.id} name={event.name} />}
+          {draft && canEdit && (
+            <DeleteDraft eventId={event.id} name={event.name} />
+          )}
           {event.ended_by_system && (
             <p className="text-xs text-muted">Ended automatically by Trybe</p>
           )}
@@ -67,7 +76,7 @@ function EventRow({ event }: { event: OrganizerEvent }) {
   );
 }
 
-export async function OrganizerDashboard() {
+export async function OrganizerDashboard({ canEdit }: { canEdit: boolean }) {
   const events = await loadOrganizerEvents();
   if (events === null)
     return (
@@ -86,11 +95,12 @@ export async function OrganizerDashboard() {
   return (
     <section aria-label="Your events">
       <OrganizerEventList
+        canEdit={canEdit}
         items={events.map((event) => ({
           id: event.id,
           name: event.name,
           status: eventListTab(event),
-          content: <EventRow event={event} />,
+          content: <EventRow event={event} canEdit={canEdit} />,
         }))}
       />
     </section>

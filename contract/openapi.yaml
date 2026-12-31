@@ -9,8 +9,11 @@ info:
     `x-account` on every operation states who may call it:
     - `public`: no session required
     - `authenticated`: a valid Clerk session, with or without an account binding
-    - `authenticated-bound`: a session bound to any account type
-    - `organizer` / `attendee`: a session bound to that account type
+    - `authenticated-bound`: a session bound to any account type, except a team viewer
+    - `attendee`: a session bound to an attendee
+    - `organizer`: the owner or an admin of an organizer's team
+    - `organizer-owner`: the owner only
+    - `organizer-team`: the owner, an admin or a viewer (event content and counts only)
     - `admin`: a listed administrator whose session passed the two-step check
     - `admin-setup`: a listed administrator before the two-step check (the check itself)
     - `webhook`: signed provider callback, no session
@@ -87,7 +90,7 @@ paths:
       tags: [accounts]
       operationId: putMyOrganizerAccount
       summary: Replace the organizer's names and business profile (idempotent). Account type and the private signup phone are not changed.
-      x-account: organizer
+      x-account: organizer-owner
       x-milestone: M4
       requestBody:
         required: true
@@ -305,7 +308,7 @@ paths:
     get:
       tags: [events]
       operationId: getEvent
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: M2
       responses:
         "200":
@@ -387,7 +390,7 @@ paths:
     get:
       tags: [program]
       operationId: getProgram
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: M2
       responses:
         "200":
@@ -514,7 +517,7 @@ paths:
     get:
       tags: [organizer]
       operationId: listOrganizerEvents
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: M2
       responses:
         "200":
@@ -534,7 +537,7 @@ paths:
       description: >-
         Their own sign-ins and actions, and everything on their events: joins, check-ins,
         and report builds that failed, were retried or recovered. Kept 90 days.
-      x-account: organizer
+      x-account: organizer-owner
       x-milestone: V2-3
       parameters:
         - { name: tag, in: query, schema: { $ref: "#/components/schemas/ActivityTag" } }
@@ -557,7 +560,7 @@ paths:
       tags: [accounts]
       operationId: getOrganizerVerification
       summary: The business details the organizer last sent, and the decision
-      x-account: organizer
+      x-account: organizer-owner
       x-milestone: V2-3
       responses:
         "200":
@@ -571,7 +574,7 @@ paths:
         Paid events will need an approval; free events never do. Details still waiting are
         replaced. Sending new details after a decision, approvals included, waits for a new
         one.
-      x-account: organizer
+      x-account: organizer-owner
       x-milestone: V2-3
       requestBody:
         required: true
@@ -591,6 +594,116 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/OrganizerVerificationState" } } }
         "400": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /organizer/team:
+    get:
+      tags: [accounts]
+      operationId: getTeam
+      summary: Teammates and invitations still waiting
+      x-account: organizer-owner
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: The team
+          content: { application/json: { schema: { $ref: "#/components/schemas/Team" } } }
+  /organizer/team/invites:
+    post:
+      tags: [accounts]
+      operationId: inviteTeammate
+      summary: Invite someone by email
+      description: >-
+        The email's link works for 7 days and only for a sign-in with that verified email. Inviting
+        an email again replaces its invitation. At most 20 invitations a day.
+      x-account: organizer-owner
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, role], properties: { email: { type: string, format: email, maxLength: 320 }, role: { $ref: "#/components/schemas/TeamRole" } } }
+      responses:
+        "201":
+          description: Saved, and the email is queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeamInvite" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /organizer/team/invites/{inviteId}:
+    parameters: [{ name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [accounts]
+      operationId: cancelTeamInvite
+      summary: Cancel an invitation
+      x-account: organizer-owner
+      x-milestone: V2-3
+      responses:
+        "204":
+          description: Cancelled
+        "404": { $ref: "#/components/responses/Error" }
+  /organizer/team/members/{memberId}:
+    parameters: [{ name: memberId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [accounts]
+      operationId: setTeammateRole
+      summary: Change a teammate's role
+      x-account: organizer-owner
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/TeamRole" } } }
+      responses:
+        "204":
+          description: Changed; it applies from their next request
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [accounts]
+      operationId: removeTeammate
+      summary: Remove a teammate; their access stops at once
+      x-account: organizer-owner
+      x-milestone: V2-3
+      responses:
+        "204":
+          description: Removed
+        "404": { $ref: "#/components/responses/Error" }
+  /team-invites/{inviteId}:
+    parameters: [{ name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [accounts]
+      operationId: getTeamInvite
+      summary: What an invitation is for. Never says which email it was sent to.
+      x-account: public
+      x-milestone: V2-3
+      security: []
+      responses:
+        "200":
+          description: The business and the role
+          content: { application/json: { schema: { type: object, required: [organization, role], properties: { organization: { type: string }, role: { $ref: "#/components/schemas/TeamRole" } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /team-invites/{inviteId}/accept:
+    parameters: [{ name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [accounts]
+      operationId: acceptTeamInvite
+      summary: Join the team
+      description: >-
+        The sign-in's verified primary email must be the invited one (403 wrong_email). An email that
+        already has a Trybe account is refused (409 account_type_conflict).
+      x-account: authenticated
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [full_name], properties: { full_name: { type: string, minLength: 1, maxLength: 120 } } }
+      responses:
+        "201":
+          description: Joined
+          content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /organizer/analytics:
     get:
       tags: [organizer]
@@ -600,7 +713,7 @@ paths:
         Counts only. No names, contact details or message contents. Drafts are left out.
         The page adds the events up and groups them by category, so every total it shows
         is the sum of these rows.
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: V2-2
       responses:
         "200":
@@ -616,7 +729,7 @@ paths:
         Counts only. No names, contact details or message contents. Another organizer's
         event is 404. The range applies to activity, its change and registrations by day;
         totals and the funnel are always as of now.
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: V2-2
       parameters:
         - name: range
@@ -649,7 +762,7 @@ paths:
       tags: [organizer]
       operationId: listEventReports
       summary: The caller's unexpired reports for this event, newest first
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: V2-2
       responses:
         "200":
@@ -669,7 +782,7 @@ paths:
       tags: [organizer]
       operationId: downloadEventReport
       summary: The report PDF, only for the organizer who asked for it, for 30 days
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: V2-2
       responses:
         "200":
@@ -683,7 +796,7 @@ paths:
     get:
       tags: [organizer]
       operationId: getRegistrationTrend
-      x-account: organizer
+      x-account: organizer-team
       x-milestone: M2
       responses:
         "200":
@@ -962,14 +1075,99 @@ paths:
           description: Checked in, or already checked in today
           content:
             application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/CheckIn"
-                  - type: object
-                    required: [result]
-                    properties:
-                      result: { type: string, enum: [checked_in, already_checked_in] }
+              schema: { $ref: "#/components/schemas/CheckInResult" }
         "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /organizer/events/{eventId}/scanners:
+    parameters: [{ $ref: "#/components/parameters/EventId" }]
+    get:
+      tags: [checkin]
+      operationId: listScanners
+      summary: Check-in helper links for the event
+      x-account: organizer
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Links, without their tokens or PINs
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Scanner" } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [checkin]
+      operationId: createScanner
+      summary: Make a helper link and PIN
+      description: >-
+        Someone with the link and the PIN can check people in at this event by scanning passes, and
+        nothing else. Five wrong PINs in a row lock the link.
+      x-account: organizer
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 60 } } }
+      responses:
+        "201":
+          description: The link's token and the PIN, shown only this once
+          content: { application/json: { schema: { $ref: "#/components/schemas/ScannerCreated" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /organizer/scanners/{scannerId}:
+    parameters: [{ name: scannerId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [checkin]
+      operationId: deleteScanner
+      summary: Remove a helper link; it stops working at once
+      x-account: organizer
+      x-milestone: V2-3
+      responses:
+        "204":
+          description: Removed
+        "404": { $ref: "#/components/responses/Error" }
+  /scanner/open:
+    post:
+      tags: [checkin]
+      operationId: openScanner
+      summary: Check a helper's link and PIN
+      description: >-
+        403 wrong_pin, or scanner_locked after five wrong PINs in a row.
+      x-account: public
+      x-milestone: V2-3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token, pin], properties: { token: { type: string, maxLength: 64 }, pin: { type: string, maxLength: 12 } } }
+      responses:
+        "200":
+          description: The helper's name and the event
+          content: { application/json: { schema: { type: object, required: [name, event_name], properties: { name: { type: string }, event_name: { type: string } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /scanner/check-ins:
+    post:
+      tags: [checkin]
+      operationId: scannerCheckIn
+      summary: A helper checks an attendee in by scanned pass
+      description: >-
+        The link and PIN are checked every time. Refusals about the pass are the same as for the
+        organizer's check-in.
+      x-account: public
+      x-milestone: V2-3
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token, pin, code], properties: { token: { type: string, maxLength: 64 }, pin: { type: string, maxLength: 12 }, code: { type: string, maxLength: 64 } } }
+      responses:
+        "200":
+          description: Checked in, or already checked in today
+          content: { application/json: { schema: { $ref: "#/components/schemas/CheckInResult" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
   /organizer/events/{eventId}/questions:
@@ -2098,6 +2296,53 @@ components:
           description: Field name to message, for validation errors
 
     AccountType: { type: string, enum: [organizer, attendee, admin] }
+    TeamRole: { type: string, enum: [admin, viewer] }
+    Team:
+      type: object
+      required: [members, invites]
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            required: [id, full_name, role, joined_at]
+            properties:
+              id: { type: string, format: uuid }
+              full_name: { type: string }
+              role: { $ref: "#/components/schemas/TeamRole" }
+              joined_at: { type: string, format: date-time }
+        invites: { type: array, items: { $ref: "#/components/schemas/TeamInvite" } }
+    TeamInvite:
+      type: object
+      required: [id, email, role, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/TeamRole" }
+        expires_at: { type: string, format: date-time }
+    Scanner:
+      type: object
+      required: [id, name, locked, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        locked: { type: boolean, description: Five wrong PINs in a row. Remove it and make a new link. }
+        created_at: { type: string, format: date-time }
+    ScannerCreated:
+      allOf:
+        - $ref: "#/components/schemas/Scanner"
+        - type: object
+          required: [token, pin]
+          properties:
+            token: { type: string }
+            pin: { type: string, pattern: '^[0-9]{6}$' }
+    CheckInResult:
+      allOf:
+        - $ref: "#/components/schemas/CheckIn"
+        - type: object
+          required: [result]
+          properties:
+            result: { type: string, enum: [checked_in, already_checked_in] }
     ActivityTag:
       type: string
       enum: [auth, activity, navigation, system, admin]
@@ -2113,7 +2358,8 @@ components:
             For example session.signed_in, session.signed_out, session.revoked, page.visit,
             event.published, membership.active, event.checked_in, admin.two_step_enrolled,
             system.error, system.job_failed, system.report_failed, system.report_retrying,
-            system.report_recovered, system.email_failed, system.email_retrying,
+            system.report_recovered, team.invited, team.joined, team.role_changed, team.removed,
+            system.email_failed, system.email_retrying,
             system.email_recovered.
         at: { type: string, format: date-time }
         actor_type: { type: string, enum: [organizer, attendee, admin, system] }
@@ -2127,7 +2373,8 @@ components:
             Depends on the action: browser, device, mobile, city, country, impersonated for
             sessions; path for page visits; method, route, status, request_id, account_id for
             server errors; job and error for job failures; attempts (and kind, state for email);
-            account_id and reason for administrator decisions about an account.
+            account_id and reason for administrator decisions about an account; role for team
+            changes; scanner (the helper's name) for a check-in through a helper link.
     Account:
       type: object
       required: [id, type, full_name, created_at]
@@ -2136,6 +2383,7 @@ components:
         type: { $ref: "#/components/schemas/AccountType" }
         full_name: { type: string }
         organization: { type: [string, "null"] }
+        role: { type: string, enum: [owner, admin, viewer], description: "Organizers only. For an admin or viewer, id is the business they work in." }
         created_at: { type: string, format: date-time }
         business: { $ref: "#/components/schemas/OrganizerBusiness", description: Present for organizers only }
         admin_two_step:

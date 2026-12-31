@@ -335,7 +335,7 @@ test("a refused sign-in still says so after signing out reloads the page", () =>
       new URL("../components/auth/auth-form.tsx", import.meta.url),
       "utf8",
     ),
-    /signOut\(\{\s*redirectUrl: withEventParam\(\s*`\$\{workspaceRoute\}\/sign-in\?refused=1`/,
+    /signOut\(\{\s*redirectUrl: withTeamParam\(\s*withEventParam\(\s*`\$\{workspaceRoute\}\/sign-in\?refused=1`/,
   );
 });
 

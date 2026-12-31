@@ -10,7 +10,13 @@ type EventListItem = {
   content: ReactNode;
 };
 
-export function OrganizerEventList({ items }: { items: EventListItem[] }) {
+export function OrganizerEventList({
+  items,
+  canEdit,
+}: {
+  items: EventListItem[];
+  canEdit: boolean;
+}) {
   const [selectedStatus, setSelectedStatus] = useState("published");
   const [search, setSearch] = useState("");
   const visibleItems = items.filter(
@@ -66,7 +72,9 @@ export function OrganizerEventList({ items }: { items: EventListItem[] }) {
             <p>
               {search
                 ? "Try a different event name."
-                : "Create an event or try another status."}
+                : canEdit
+                  ? "Create an event or try another status."
+                  : "Try another status."}
             </p>
           </div>
         )}

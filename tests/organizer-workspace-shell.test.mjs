@@ -69,6 +69,7 @@ function walk(node, predicate) {
     ),
   ];
 }
+const team = compile("../lib/team.ts");
 function harness(
   file,
   exportName,
@@ -123,6 +124,10 @@ function harness(
           "Notifications",
         ),
     },
+    "@/lib/team": team,
+    "./team": {
+      OrganizerTeam: () => React.createElement("p", null, "Team members"),
+    },
     "@/lib/legal": { legalContact: { email: "trybevent@gmail.com" } },
     "@/components/auth/signed-in-devices": {
       SignedInDevices: () => React.createElement("p", null, "Devices"),
@@ -164,7 +169,8 @@ test("organizer sidebar separates business and owner, collapses independently fr
     "OrganizerWorkspaceShell",
     {
       businessName: "Gather Studio",
-      ownerName: "Alex Host",
+      personName: "Alex Host",
+      role: "owner",
       children: "Real event dashboard",
     },
   );
@@ -191,7 +197,7 @@ test("Ask Trybe is in the top-right header, opens a pinned coming-soon dialog an
   const view = harness(
     "../components/organizer/workspace-shell.tsx",
     "OrganizerWorkspaceShell",
-    { businessName: "Gather Studio", ownerName: "Alex Host" },
+    { businessName: "Gather Studio", personName: "Alex Host", role: "owner" },
     "/organizer/settings",
   );
   assert.doesNotMatch(view.html(), /role="dialog"/);
@@ -245,7 +251,7 @@ test("event tabs and search filter only the organizer-provided rows without losi
   const view = harness(
     "../components/organizer/event-list.tsx",
     "OrganizerEventList",
-    { items },
+    { items, canEdit: true },
   );
   const shown = () =>
     view
@@ -276,6 +282,7 @@ test("event tabs and search filter only the organizer-provided rows without losi
 const savedAccount = {
   id: "a1",
   type: "organizer",
+  role: "owner",
   full_name: "Alex Host",
   organization: "Gather Studio",
   created_at: "2026-11-01T00:00:00Z",
@@ -428,6 +435,61 @@ test("email switches save with the rest of the profile unchanged", async () => {
   assert.match(form.view.html(), /Email preferences saved/);
 });
 
+test("each role sees only its own pages in the sidebar", () => {
+  const links = (role, event) => {
+    const view = harness(
+      "../components/organizer/workspace-shell.tsx",
+      "OrganizerWorkspaceShell",
+      { businessName: "Gather Studio", personName: "Sam", role, event },
+    );
+    return {
+      html: view.html(),
+      labels: walk(
+        view.find((node) => node.type === "nav")[0],
+        (node) => node.props?.className === "organizer-nav-item",
+      ).map((node) => node.props["aria-label"]),
+    };
+  };
+  const event = { id: "e1", name: "Summit", status: "published" };
+  assert.deepEqual(links("owner").labels, [
+    "My events",
+    "Analytics",
+    "Activity",
+    "Audience",
+    "Payments",
+    "Settings",
+  ]);
+  assert.deepEqual(links("admin").labels, [
+    "My events",
+    "Analytics",
+    "Audience",
+    "Settings",
+  ]);
+  const viewer = links("viewer");
+  assert.deepEqual(viewer.labels, ["My events", "Analytics", "Settings"]);
+  assert.match(viewer.html, /Viewer/);
+  assert.doesNotMatch(viewer.html, /Business owner|Notifications/);
+  assert.deepEqual(links("viewer", event).labels, [
+    "Overview",
+    "Analytics",
+    "Preview event",
+  ]);
+  assert.ok(links("admin", event).labels.includes("Attendance"));
+});
+
+test("a teammate's settings hold only their own sign-in", () => {
+  const view = (role) =>
+    harness(
+      "../components/organizer/workspace-sections.tsx",
+      "OrganizerSettings",
+      { account: { ...savedAccount, role } },
+    ).html();
+  const admin = view("admin");
+  assert.match(admin, /value="Admin"/);
+  assert.doesNotMatch(admin, /Verification|Payments|Business name/);
+  assert.match(view("owner"), /Verification/);
+});
+
 test("new organizer sections guard the account before accessing event data or rendering settings", async () => {
   for (const path of ["audience", "payments", "settings", "experiences/new"]) {
     let dataCalls = 0;
@@ -450,6 +512,7 @@ test("new organizer sections guard the account before accessing event data or re
           return { GET: async () => ({ data: { items: [] } }) };
         },
       },
+      "@/lib/team": team,
       "@/components/auth/workspace": {},
       "@/components/organizer/workspace-sections": {},
       "@/components/organizer/event-fields": {},
@@ -468,7 +531,8 @@ test("owned event changes the sidebar, breadcrumb and selected route without los
     "OrganizerWorkspaceShell",
     {
       businessName: "Gather Studio",
-      ownerName: "Alex Host",
+      personName: "Alex Host",
+      role: "owner",
       children: "Event-specific content",
       event: {
         id: "4498a070-f75f-44c8-ab2e-69138d0914b1",
@@ -508,7 +572,8 @@ test("newly saved unnamed drafts get the event workspace and do not masquerade a
     "OrganizerWorkspaceShell",
     {
       businessName: "Gather Studio",
-      ownerName: "Alex Host",
+      personName: "Alex Host",
+      role: "owner",
       event: { id: "draft-id", name: "", status: "draft" },
     },
     "/organizer/events/draft-id/edit",

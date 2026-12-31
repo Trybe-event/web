@@ -4,8 +4,10 @@ import { serverApi } from "@/lib/api/server";
 import { Card, Alert } from "@/components/ui";
 import { RetryDashboard } from "@/components/organizer/retry-dashboard";
 import { loadOwnedEvent } from "@/lib/organizer-event";
+import { requireRole } from "@/lib/session";
 import { loadOrganizerEvents } from "@/lib/organizer-dashboard";
 import { CheckInDesk } from "@/components/organizer/check-in-desk";
+import { HelperLinks } from "@/components/organizer/helper-links";
 export const metadata: Metadata = { title: "Event attendance" };
 export default async function EventAttendancePage({
   params,
@@ -15,6 +17,7 @@ export default async function EventAttendancePage({
   const { id } = await params;
   const owned = await loadOwnedEvent(id);
   if (!owned) return null;
+  requireRole(owned.account, "admin");
   const { event } = owned;
   const [events, registrations] = await Promise.all([
     loadOrganizerEvents(),
@@ -43,11 +46,14 @@ export default async function EventAttendancePage({
       {/* The desk comes first, so a long registration list never pushes the
           scanner down the page during check-in. */}
       {event.checkin_enabled && (
-        <CheckInDesk
-          eventId={id}
-          timezone={event.timezone || "UTC"}
-          registrations={registrations ?? []}
-        />
+        <>
+          <CheckInDesk
+            eventId={id}
+            timezone={event.timezone || "UTC"}
+            registrations={registrations ?? []}
+          />
+          <HelperLinks eventId={id} />
+        </>
       )}
       <Card className="organizer-event-stat">
         <span>Registered attendees</span>

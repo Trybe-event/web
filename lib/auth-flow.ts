@@ -23,6 +23,7 @@ export function authenticationDestination(
   signingUp: boolean,
   pendingTask: boolean,
   eventSlug?: string,
+  inviteId?: string,
 ) {
   if (pendingTask)
     throw new Error(
@@ -30,6 +31,12 @@ export function authenticationDestination(
     );
   if (!["/attendee", "/organizer", "/admin"].includes(base))
     throw new Error("The authentication destination is not allowed.");
+  // A teammate goes back to their invitation, which finishes setting up the account.
+  if (inviteId) {
+    if (base !== "/organizer" || !/^[0-9a-f-]{36}$/.test(inviteId))
+      throw new Error("The invitation destination is not allowed.");
+    return `/team/${inviteId}`;
+  }
   // Accept only an event identifier, never a request-provided redirect URL.
   if (
     eventSlug &&

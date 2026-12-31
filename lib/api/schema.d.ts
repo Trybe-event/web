@@ -470,6 +470,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizer/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teammates and invitations still waiting */
+        get: operations["getTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/team/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone by email
+         * @description The email's link works for 7 days and only for a sign-in with that verified email. Inviting an email again replaces its invitation. At most 20 invitations a day.
+         */
+        post: operations["inviteTeammate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/team/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invitation */
+        delete: operations["cancelTeamInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/team/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a teammate; their access stops at once */
+        delete: operations["removeTeammate"];
+        options?: never;
+        head?: never;
+        /** Change a teammate's role */
+        patch: operations["setTeammateRole"];
+        trace?: never;
+    };
+    "/team-invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        /** What an invitation is for. Never says which email it was sent to. */
+        get: operations["getTeamInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/team-invites/{inviteId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the team
+         * @description The sign-in's verified primary email must be the invited one (403 wrong_email). An email that already has a Trybe account is refused (409 account_type_conflict).
+         */
+        post: operations["acceptTeamInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizer/analytics": {
         parameters: {
             query?: never;
@@ -800,6 +917,88 @@ export interface paths {
          * @description Refused with 409 when check-in is off, outside the event's dates, the pass is for another event (code wrong_event) or the attendee is not admitted (code not_admitted). A repeat on the same day answers already_checked_in with the first check-in.
          */
         post: operations["checkIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/events/{eventId}/scanners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        /** Check-in helper links for the event */
+        get: operations["listScanners"];
+        put?: never;
+        /**
+         * Make a helper link and PIN
+         * @description Someone with the link and the PIN can check people in at this event by scanning passes, and nothing else. Five wrong PINs in a row lock the link.
+         */
+        post: operations["createScanner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizer/scanners/{scannerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scannerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a helper link; it stops working at once */
+        delete: operations["deleteScanner"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scanner/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a helper's link and PIN
+         * @description 403 wrong_pin, or scanner_locked after five wrong PINs in a row.
+         */
+        post: operations["openScanner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scanner/check-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A helper checks an attendee in by scanned pass
+         * @description The link and PIN are checked every time. Refusals about the pass are the same as for the organizer's check-in.
+         */
+        post: operations["scannerCheckIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1753,12 +1952,50 @@ export interface components {
         /** @enum {string} */
         AccountType: "organizer" | "attendee" | "admin";
         /** @enum {string} */
+        TeamRole: "admin" | "viewer";
+        Team: {
+            members: {
+                /** Format: uuid */
+                id: string;
+                full_name: string;
+                role: components["schemas"]["TeamRole"];
+                /** Format: date-time */
+                joined_at: string;
+            }[];
+            invites: components["schemas"]["TeamInvite"][];
+        };
+        TeamInvite: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            role: components["schemas"]["TeamRole"];
+            /** Format: date-time */
+            expires_at: string;
+        };
+        Scanner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Five wrong PINs in a row. Remove it and make a new link. */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ScannerCreated: components["schemas"]["Scanner"] & {
+            token: string;
+            pin: string;
+        };
+        CheckInResult: components["schemas"]["CheckIn"] & {
+            /** @enum {string} */
+            result: "checked_in" | "already_checked_in";
+        };
+        /** @enum {string} */
         ActivityTag: "auth" | "activity" | "navigation" | "system" | "admin";
         ActivityEntry: {
             /** Format: int64 */
             id: number;
             tag: components["schemas"]["ActivityTag"];
-            /** @description For example session.signed_in, session.signed_out, session.revoked, page.visit, event.published, membership.active, event.checked_in, admin.two_step_enrolled, system.error, system.job_failed, system.report_failed, system.report_retrying, system.report_recovered, system.email_failed, system.email_retrying, system.email_recovered. */
+            /** @description For example session.signed_in, session.signed_out, session.revoked, page.visit, event.published, membership.active, event.checked_in, admin.two_step_enrolled, system.error, system.job_failed, system.report_failed, system.report_retrying, system.report_recovered, team.invited, team.joined, team.role_changed, team.removed, system.email_failed, system.email_retrying, system.email_recovered. */
             action: string;
             /** Format: date-time */
             at: string;
@@ -1770,7 +2007,7 @@ export interface components {
             /** Format: uuid */
             event_id: string | null;
             event_name: string | null;
-            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email); account_id and reason for administrator decisions about an account. */
+            /** @description Depends on the action: browser, device, mobile, city, country, impersonated for sessions; path for page visits; method, route, status, request_id, account_id for server errors; job and error for job failures; attempts (and kind, state for email); account_id and reason for administrator decisions about an account; role for team changes; scanner (the helper's name) for a check-in through a helper link. */
             detail: Record<string, never>;
         };
         Account: {
@@ -1779,6 +2016,11 @@ export interface components {
             type: components["schemas"]["AccountType"];
             full_name: string;
             organization?: string | null;
+            /**
+             * @description Organizers only. For an admin or viewer, id is the business they work in.
+             * @enum {string}
+             */
+            role?: "owner" | "admin" | "viewer";
             /** Format: date-time */
             created_at: string;
             /** @description Present for organizers only */
@@ -3607,6 +3849,184 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    getTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+        };
+    };
+    inviteTeammate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    role: components["schemas"]["TeamRole"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, and the email is queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvite"];
+                };
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    cancelTeamInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    removeTeammate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    setTeammateRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    role: components["schemas"]["TeamRole"];
+                };
+            };
+        };
+        responses: {
+            /** @description Changed; it applies from their next request */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getTeamInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The business and the role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        organization: string;
+                        role: components["schemas"]["TeamRole"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    acceptTeamInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    full_name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Joined */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     getOrganizerAnalytics: {
         parameters: {
             query?: never;
@@ -4134,13 +4554,151 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CheckIn"] & {
-                        /** @enum {string} */
-                        result: "checked_in" | "already_checked_in";
-                    };
+                    "application/json": components["schemas"]["CheckInResult"];
                 };
             };
             400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listScanners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Links, without their tokens or PINs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Scanner"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    createScanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The link's token and the PIN, shown only this once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerCreated"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteScanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scannerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    openScanner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    pin: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The helper's name and the event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        event_name: string;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    scannerCheckIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    pin: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Checked in, or already checked in today */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };

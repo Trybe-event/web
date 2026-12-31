@@ -29,6 +29,7 @@ const EMAIL_KINDS: Record<string, string> = {
   organizer_summary: "Organizer summary",
   attendee_summary: "Attendee summary",
   event_report: "Event report",
+  team_invite: "Team invitation",
 };
 
 function text(detail: Record<string, unknown>, key: string): string {
@@ -53,6 +54,7 @@ export function describe(entry: ActivityEntry): {
     .join(" on ");
   const session = [device, place].filter(Boolean).join(" · ");
   const impersonated = d.impersonated === true ? " (impersonated)" : "";
+  const role = text(d, "role") === "admin" ? "an admin" : "a viewer";
   const email = EMAIL_KINDS[text(d, "kind")] ?? "An";
   switch (entry.action) {
     case "session.signed_in":
@@ -72,7 +74,12 @@ export function describe(entry: ActivityEntry): {
     case "membership.waitlisted":
       return { title: `Joined the waitlist for ${event}` };
     case "event.checked_in":
-      return { title: `Checked in at ${event}` };
+      return text(d, "scanner")
+        ? {
+            title: `Checked someone in at ${event}`,
+            meta: `Helper link: ${text(d, "scanner")}`,
+          }
+        : { title: `Checked in at ${event}` };
     case "event.published":
       return { title: `Published ${event}` };
     case "event.ended":
@@ -116,6 +123,14 @@ export function describe(entry: ActivityEntry): {
         title: "Withdrew an organizer's verification",
         meta: text(d, "reason"),
       };
+    case "team.invited":
+      return { title: `Invited ${role} to the team` };
+    case "team.joined":
+      return { title: `Joined the team as ${role}` };
+    case "team.role_changed":
+      return { title: `Made a teammate ${role}` };
+    case "team.removed":
+      return { title: "Removed a teammate" };
     case "verification.submitted":
       return { title: "Sent business details for verification" };
     case "admin.take_down":

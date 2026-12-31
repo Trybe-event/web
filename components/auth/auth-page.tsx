@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { workspacePath, type AccountType } from "@/lib/account";
-import { routes, withEventParam } from "@/lib/routes";
+import { routes, withEventParam, withTeamParam } from "@/lib/routes";
 import { getSession } from "@/lib/session";
 
 import { AuthForm } from "./auth-form";
@@ -15,12 +15,20 @@ export async function AuthPage({
   type,
   mode,
   eventSlug,
+  inviteId,
 }: {
   type: AccountType;
   mode: "sign-in" | "sign-up";
   eventSlug?: string;
+  inviteId?: string;
 }) {
   const sessionState = await getSession();
+  // The invitation page knows what to say to every signed-in visitor.
+  if (
+    inviteId &&
+    (sessionState.kind === "bound" || sessionState.kind === "unbound")
+  )
+    redirect(routes.teamInvite(inviteId));
   if (sessionState.kind === "bound")
     redirect(
       eventSlug && sessionState.account.type === "attendee"
@@ -32,7 +40,7 @@ export async function AuthPage({
   if (sessionState.kind === "unbound")
     redirect(withEventParam(`${workspacePath(type)}/complete`, eventSlug));
   const isSignUp = mode === "sign-up";
-  const isBusinessSignup = isSignUp && type === "organizer";
+  const isBusinessSignup = isSignUp && type === "organizer" && !inviteId;
   const workspaceRoute = workspacePath(type);
   const introduction = (
     <>
@@ -40,18 +48,22 @@ export async function AuthPage({
         {type === "organizer" ? "ORGANIZER" : "ATTENDEE"} ACCOUNT
       </span>
       <h2>
-        {isBusinessSignup
-          ? "Tell us about your business"
-          : isSignUp
-            ? "Make room for possibility."
-            : "Good to see you again."}
+        {inviteId
+          ? "Join your team"
+          : isBusinessSignup
+            ? "Tell us about your business"
+            : isSignUp
+              ? "Make room for possibility."
+              : "Good to see you again."}
       </h2>
       <p className="auth-intro">
-        {isBusinessSignup
-          ? "Use the registered business details associated with your business."
-          : isSignUp
-            ? `Create your ${type} account and get started.`
-            : `Sign in to your ${type} workspace.`}
+        {inviteId
+          ? "Use the email address your invitation was sent to."
+          : isBusinessSignup
+            ? "Use the registered business details associated with your business."
+            : isSignUp
+              ? `Create your ${type} account and get started.`
+              : `Sign in to your ${type} workspace.`}
       </p>
     </>
   );
@@ -106,7 +118,12 @@ export async function AuthPage({
         <div className="notice" role="alert">
           <h3>We couldn&apos;t reach your workspace.</h3>
           <p>Your account has not been changed. Please try again shortly.</p>
-          <Link href={withEventParam(`${workspaceRoute}/${mode}`, eventSlug)}>
+          <Link
+            href={withTeamParam(
+              withEventParam(`${workspaceRoute}/${mode}`, eventSlug),
+              inviteId,
+            )}
+          >
             Try again
           </Link>
         </div>
@@ -115,15 +132,19 @@ export async function AuthPage({
           type={type}
           mode={mode}
           eventSlug={eventSlug}
+          inviteId={inviteId}
           introduction={introduction}
         />
       )}
       <p className="auth-alternative">
         {isSignUp ? "Already have an account?" : "New to Trybe?"}{" "}
         <Link
-          href={withEventParam(
-            `${workspaceRoute}/${isSignUp ? "sign-in" : "sign-up"}`,
-            eventSlug,
+          href={withTeamParam(
+            withEventParam(
+              `${workspaceRoute}/${isSignUp ? "sign-in" : "sign-up"}`,
+              eventSlug,
+            ),
+            inviteId,
           )}
         >
           {isSignUp ? "Sign in" : "Create an account"}
