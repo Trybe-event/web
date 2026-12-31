@@ -264,7 +264,7 @@ export function PlatformSettings({
         open={pausing}
         onClose={() => setPausing(false)}
         title="Pause new sign-ups?"
-        description="Nobody can create an attendee or organizer account until you turn this back on. That includes people trying to join an event for the first time."
+        description="Nobody can create an attendee or organizer account until you turn this back on. That includes people joining an event for the first time. Invited teammates can still join."
         actions={
           <>
             <Button variant="secondary" onClick={() => setPausing(false)}>
