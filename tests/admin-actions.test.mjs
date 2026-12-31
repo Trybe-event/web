@@ -308,7 +308,7 @@ test("featuring is offered only when it can work, and needs no reason", async ()
 test("an event can be taken down, and people cannot", () => {
   const { actionsFor } = loadModule("../lib/admin-reports.ts");
   assert.equal(actionsFor("event").join(), "dismiss,take_down");
-  for (const type of ["profile", "message", "conversation"])
+  for (const type of ["profile", "message"])
     assert.ok(!actionsFor(type).includes("take_down"));
 });
 

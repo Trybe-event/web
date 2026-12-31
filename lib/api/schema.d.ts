@@ -2816,11 +2816,8 @@ export interface components {
         ReportReason: "spam" | "scam" | "harassment" | "impersonation" | "inappropriate" | "other";
         /** @enum {string} */
         ReportStatus: "open" | "actioned" | "dismissed";
-        /**
-         * @description conversation is only on reports from before messages could be reported one by one
-         * @enum {string}
-         */
-        ReportTarget: "profile" | "message" | "event" | "conversation";
+        /** @enum {string} */
+        ReportTarget: "profile" | "message" | "event";
         ReportDetail: {
             report: components["schemas"]["Report"];
             /** @description The reported message as it was when reported. Nothing else in the conversation is shown */

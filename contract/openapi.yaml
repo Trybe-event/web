@@ -3148,7 +3148,7 @@ components:
         event_name: { type: string }
     ReportReason: { type: string, enum: [spam, scam, harassment, impersonation, inappropriate, other] }
     ReportStatus: { type: string, enum: [open, actioned, dismissed] }
-    ReportTarget: { type: string, enum: [profile, message, event, conversation], description: conversation is only on reports from before messages could be reported one by one }
+    ReportTarget: { type: string, enum: [profile, message, event] }
     ReportDetail:
       type: object
       required: [report, message, actions]
