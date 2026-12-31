@@ -64,6 +64,25 @@ test("entries read as one short line with a detail line", () => {
   );
 });
 
+test("a settings change says what changed", () => {
+  const meta = (detail) =>
+    describe(entry("admin.settings_changed", detail)).meta;
+  assert.equal(meta({ signups_open: false }), "Paused sign-ups");
+  assert.equal(
+    meta({
+      banner: "Back at 6pm",
+      categories_added: ["Chess"],
+      categories_removed: ["Music", "Other"],
+      emails_off: ["welcome", "entry_pass"],
+    }),
+    "Banner: Back at 6pm · Added Chess · Removed Music, Other · Emails off: Welcome, Entry pass",
+  );
+  assert.equal(
+    meta({ banner: "", signups_open: true, emails_on: ["welcome"] }),
+    "Took the banner down · Opened sign-ups · Emails on: Welcome",
+  );
+});
+
 test("organizers read what Trybe did to their event, and why", () => {
   assert.deepEqual(
     describe(entry("admin.take_down", { reason: "Scam link" })),

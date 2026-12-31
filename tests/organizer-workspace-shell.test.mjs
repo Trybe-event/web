@@ -516,6 +516,7 @@ test("new organizer sections guard the account before accessing event data or re
       "@/components/auth/workspace": {},
       "@/components/organizer/workspace-sections": {},
       "@/components/organizer/event-fields": {},
+      "@/lib/platform": {},
       "@/components/organizer/event-form": {},
       "@/components/organizer/event-settings": {},
     });

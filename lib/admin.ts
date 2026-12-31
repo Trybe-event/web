@@ -150,6 +150,16 @@ export async function loadAdminEvent(eventId: string) {
   return result?.data;
 }
 
+export async function loadSettings() {
+  if (!(await requireAdministrator())) return undefined;
+  const result = await (
+    await serverApi()
+  )
+    .GET("/admin/settings", { signal: AbortSignal.timeout(8000) })
+    .catch(() => undefined);
+  return result?.data;
+}
+
 export async function loadUsers(query: UserQuery) {
   if (!(await requireAdministrator())) return undefined;
   const result = await (

@@ -10,6 +10,7 @@ import {
 import { EventCodeEntry } from "@/components/events/event-code-entry";
 import { Card } from "@/components/ui";
 import { loadAttendeeEventSnapshot } from "@/lib/attendee-events";
+import { loadPlatform } from "@/lib/platform";
 import { requireAccount } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Discover events" };
@@ -21,7 +22,10 @@ export default async function DiscoverEventsPage({
   const access = await requireAccount("attendee");
   if ("unavailable" in access) return <WorkspaceUnavailable type="attendee" />;
   // A failed snapshot only loses the "Joined" badges; the list still loads.
-  const snapshot = await loadAttendeeEventSnapshot();
+  const [snapshot, { categories }] = await Promise.all([
+    loadAttendeeEventSnapshot(),
+    loadPlatform(),
+  ]);
   const joinedSlugs = new Set(
     (snapshot?.items ?? []).map((item) => item.event.slug),
   );
@@ -38,7 +42,8 @@ export default async function DiscoverEventsPage({
         </Card>
         <DiscoverEvents
           joinedSlugs={joinedSlugs}
-          filters={discoverFilters((await searchParams) ?? {})}
+          categories={categories}
+          filters={discoverFilters((await searchParams) ?? {}, categories)}
         />
       </div>
     </WorkspaceShell>

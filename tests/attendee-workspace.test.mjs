@@ -254,6 +254,7 @@ test("Discover, requests and My events guard the attendee account before renderi
       "@/components/attendee/my-events": {},
       "@/components/attendee/network-frame": {},
       "@/components/events/discover-events": {},
+      "@/lib/platform": {},
       "@/components/events/event-code-entry": {},
       "../connections/connections-tabs": {},
     });
