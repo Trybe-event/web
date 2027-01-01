@@ -60,3 +60,35 @@ test("lists reload when a connection changes and ignore everything else", () => 
   assert.equal(reloads, 3);
   assert.ok(closed, "the stream closes with its last listener");
 });
+
+test("the banner hears changes on a stream it never opens itself", () => {
+  const handlers = {};
+  let opened = 0;
+  const live = compile("../lib/live-events.ts", {
+    "./visible-stream": {
+      streamWhileVisible: (_, attach) => {
+        opened++;
+        attach(
+          {
+            readyState: 1,
+            addEventListener: (type, fn) => (handlers[type] = fn),
+          },
+          false,
+        );
+        return () => {};
+      },
+    },
+  });
+  let reloads = 0;
+  const stop = live.listenLive({ platform: () => reloads++ });
+  assert.equal(opened, 0, "a signed-out page opens no stream");
+  live.subscribeLive({});
+  assert.equal(opened, 1);
+  handlers.platform();
+  assert.equal(reloads, 1);
+  handlers.activity();
+  assert.equal(reloads, 1);
+  stop();
+  handlers.platform();
+  assert.equal(reloads, 1);
+});

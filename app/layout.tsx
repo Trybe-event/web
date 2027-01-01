@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { DevelopmentApiMockProvider } from "@/components/development-api-mock-provider";
 import { PlatformBanner } from "@/components/platform-banner";
 import { authConfigured } from "@/lib/auth-config";
+import { loadPlatform } from "@/lib/platform";
 import { parseThemePreference } from "@/lib/theme";
 
 import "./globals.css";
@@ -56,6 +57,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
+async function CurrentBanner() {
+  const platform = await loadPlatform();
+  return <PlatformBanner initial={platform} now={new Date().getTime()} />;
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -70,7 +76,7 @@ export default async function RootLayout({
     >
       <body className="antialiased">
         <Suspense>
-          <PlatformBanner />
+          <CurrentBanner />
         </Suspense>
         <DevelopmentApiMockProvider>{children}</DevelopmentApiMockProvider>
       </body>

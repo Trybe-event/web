@@ -59,6 +59,7 @@ const KIND_LABELS: Record<Schemas["Notification"]["kind"], string> = {
   event_put_back: "Event is back",
   verification_submitted: "Verification",
   verification_decided: "Verification",
+  platform_update: "From Trybe",
 };
 
 const EMPTY: Record<Workspace, string> = {
@@ -289,10 +290,10 @@ export function NotificationCenter({
                 </span>
               </div>
               <Link
-                href={notificationHref(n, slugByEventId)}
+                href={notificationHref(n, slugByEventId, workspace)}
                 onClick={(event) => {
                   event.preventDefault();
-                  open(n, notificationHref(n, slugByEventId));
+                  open(n, notificationHref(n, slugByEventId, workspace));
                 }}
                 className={`mt-1 block text-sm ${n.read ? "font-normal text-muted" : "font-semibold"}`}
               >
@@ -346,11 +347,18 @@ export function NotificationCenter({
           </article>
         ))}
       </div>
+      <Link
+        href={`/${workspace}/updates`}
+        onClick={onNavigate}
+        className="border-t border-line px-4 py-3 text-center text-sm font-semibold hover:underline"
+      >
+        Updates from Trybe
+      </Link>
       <SpamHelp
         notification={emailHelp}
         eventHref={
           emailHelp?.kind === "registered"
-            ? notificationHref(emailHelp, slugByEventId)
+            ? notificationHref(emailHelp, slugByEventId, workspace)
             : undefined
         }
         onClose={() => setEmailHelp(null)}

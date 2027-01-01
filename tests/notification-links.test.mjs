@@ -31,6 +31,7 @@ test("each notification opens where it belongs", () => {
     notificationHref(
       { kind, event_id: null, subject_id: null, ...extra },
       slugs,
+      "attendee",
     );
   assert.equal(
     at("organizer_update", { event_id: "e1" }),
@@ -53,6 +54,7 @@ test("organizer and admin notifications open their workspace pages", () => {
     notificationHref(
       { kind, event_id: null, subject_id: null, ...extra },
       new Map(),
+      "organizer",
     );
   assert.equal(
     at("registration_milestone", { event_id: "e1" }),
@@ -110,4 +112,16 @@ test("the notifications page is not under the Profile tab", () => {
     "notifications",
   );
   assert.equal(attendeeSection("/attendee/profile"), "profile");
+});
+
+test("an update from Trybe opens in the reader's own workspace", () => {
+  for (const workspace of ["attendee", "organizer", "admin"])
+    assert.equal(
+      notificationHref(
+        { kind: "platform_update", event_id: null, subject_id: "u1" },
+        new Map(),
+        workspace,
+      ),
+      `/${workspace}/updates#u1`,
+    );
 });

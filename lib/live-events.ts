@@ -10,6 +10,8 @@ export type LiveListener = {
   message?: (data: string) => void;
   // The viewer's activity log has new entries; reload it.
   activity?: () => void;
+  // The banner, maintenance or sign-ups changed; reload them.
+  platform?: () => void;
   // This page changed a connection or a request; reload them.
   connections?: () => void;
   // The stream (re)opened after a gap; fetch what may have been missed.
@@ -19,16 +21,24 @@ export type LiveListener = {
 };
 
 const listeners = new Set<LiveListener>();
+const passive = new Set<LiveListener>();
 let stop: (() => void) | undefined;
 
 function each(call: (listener: LiveListener) => void) {
-  for (const listener of listeners) call(listener);
+  for (const listener of [...listeners, ...passive]) call(listener);
 }
 
 // Tells the other live parts of this page that the viewer just acted on a connection
 // request, because the server notifies only the other person.
 export function connectionsChanged() {
   each((l) => l.connections?.());
+}
+
+// Hears the stream while something else on the page keeps it open, and never opens it: for
+// what is also on pages of people who aren't signed in, whom the server would refuse.
+export function listenLive(listener: LiveListener): () => void {
+  passive.add(listener);
+  return () => passive.delete(listener);
 }
 
 export function subscribeLive(listener: LiveListener): () => void {
@@ -43,6 +53,7 @@ export function subscribeLive(listener: LiveListener): () => void {
           each((l) => l.message?.((event as MessageEvent<string>).data)),
         );
         source.addEventListener("activity", () => each((l) => l.activity?.()));
+        source.addEventListener("platform", () => each((l) => l.platform?.()));
         source.onopen = () => {
           each((l) => l.connected?.(true));
           if (missed) {

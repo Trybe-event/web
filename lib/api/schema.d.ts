@@ -58,6 +58,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Trybe's administrators told people like the caller, newest first
+         * @description The newest 50. An administrator sees updates for every audience.
+         */
+        get: operations["listPlatformUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/account": {
         parameters: {
             query?: never;
@@ -1450,6 +1470,64 @@ export interface paths {
         patch: operations["updatePlatformSettings"];
         trace?: never;
     };
+    "/admin/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan maintenance, replacing any already planned
+         * @description Everyone is notified and sees a countdown. From the start, every change is refused with 423 (maintenance), except by administrators and except checking guests in, until an administrator reopens Trybe. Reading keeps working.
+         */
+        post: operations["planMaintenance"];
+        /**
+         * Reopen Trybe, or cancel planned maintenance
+         * @description The update that announced it is removed. Does nothing when none is planned.
+         */
+        delete: operations["endMaintenance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post an update about Trybe and notify everyone it is for */
+        post: operations["postPlatformUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/updates/{updateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an update and its notifications */
+        delete: operations["removePlatformUpdate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/activity": {
         parameters: {
             query?: never;
@@ -2588,6 +2666,30 @@ export interface components {
             signups_open: boolean;
             /** @description The categories an event can choose from */
             categories: string[];
+            /** @description Planned maintenance, or maintenance under way once starts_at has passed */
+            maintenance: components["schemas"]["Maintenance"] | null;
+        };
+        Maintenance: {
+            message: string;
+            /** Format: date-time */
+            starts_at: string;
+            /**
+             * Format: date-time
+             * @description An estimate: an administrator reopens Trybe
+             */
+            ends_at: string;
+        };
+        /** @enum {string} */
+        UpdateAudience: "everyone" | "attendees" | "organizers";
+        PlatformUpdate: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Plain text with line breaks */
+            body: string;
+            audience: components["schemas"]["UpdateAudience"];
+            /** Format: date-time */
+            created_at: string;
         };
         /**
          * @description Team invitations and event reports are not listed, because someone asked for each of them
@@ -2954,9 +3056,10 @@ export interface components {
          *     - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
          *     - verification_submitted: to administrators when an organizer sends business details (subject_id is the organizer's account), merged per organizer while unread.
          *     - verification_decided: to the organizer when their business details are approved, declined or the approval is withdrawn.
+         *     - platform_update: an administrator posted an update about Trybe (subject_id is the update, the text its title).
          * @enum {string}
          */
-        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received" | "event_taken_down" | "event_put_back" | "verification_submitted" | "verification_decided";
+        NotificationKind: "connection_request" | "connection_accepted" | "message" | "organizer_update" | "question_answered" | "welcome" | "registered" | "registration_milestone" | "checkin_milestone" | "question_asked" | "report_received" | "event_taken_down" | "event_put_back" | "verification_submitted" | "verification_decided" | "platform_update";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -3088,6 +3191,30 @@ export interface operations {
                     "application/json": components["schemas"]["Platform"];
                 };
             };
+        };
+    };
+    listPlatformUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PlatformUpdate"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getMyAccount: {
@@ -5475,6 +5602,113 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    planMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message: string;
+                    /**
+                     * Format: int32
+                     * @description 0 starts at once
+                     */
+                    starts_in_minutes: number;
+                    /**
+                     * Format: int32
+                     * @description An estimate shown to people
+                     */
+                    lasts_minutes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    endMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+        };
+    };
+    postPlatformUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body: string;
+                    audience: components["schemas"]["UpdateAudience"];
+                };
+            };
+        };
+        responses: {
+            /** @description The update */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUpdate"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    removePlatformUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                updateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     getAdminActivity: {

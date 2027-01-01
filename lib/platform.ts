@@ -5,7 +5,7 @@ import { apiBaseUrl, proxyHeaders } from "./api/server";
 
 export const PLATFORM_TAG = "platform";
 
-// What every page may need: the banner, whether sign-ups are open and the event
+// What every page may need: the banner, maintenance, whether sign-ups are open and the event
 // categories. Cached, and refreshed at once when an administrator saves the settings
 // here. If the API can't be reached, nothing is announced or paused; the API still
 // refuses what it must.
@@ -18,5 +18,10 @@ export async function loadPlatform(): Promise<Schemas["Platform"]> {
     });
     if (response.ok) return await response.json();
   } catch {}
-  return { banner: null, signups_open: true, categories: [] };
+  return {
+    banner: null,
+    signups_open: true,
+    categories: [],
+    maintenance: null,
+  };
 }
