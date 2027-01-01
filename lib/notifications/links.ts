@@ -11,6 +11,7 @@ export type Workspace = "attendee" | "organizer" | "admin";
 export function notificationHref(
   n: Pick<Notification, "kind" | "event_id" | "subject_id">,
   slugByEventId: Map<string, string>,
+  workspace: Workspace,
 ): string {
   const managed = (page: string) =>
     n.event_id
@@ -42,6 +43,8 @@ export function notificationHref(
       return managed("");
     case "question_asked":
       return managed("/engagement");
+    case "platform_update":
+      return `/${workspace}/updates${n.subject_id ? `#${encodeURIComponent(n.subject_id)}` : ""}`;
     case "verification_decided":
       return "/organizer/settings?section=verification";
     case "verification_submitted":

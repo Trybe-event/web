@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Flag,
   LayoutDashboard,
+  Megaphone,
   Settings,
   Users,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const SECTIONS = [
   { label: "Users", href: "/admin/users", icon: Users },
   { label: "Events", href: "/admin/events", icon: CalendarDays },
   { label: "Reports", href: "/admin/reports", icon: Flag },
+  { label: "Updates", href: "/admin/updates", icon: Megaphone },
   { label: "Activity", href: "/admin/activity", icon: Activity },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ] as const;

@@ -57,7 +57,12 @@ test("pages read the platform state, and carry on when the API is down", async (
     revalidate: 60,
     tags: ["platform"],
   });
-  const open = { banner: null, signups_open: true, categories: [] };
+  const open = {
+    banner: null,
+    signups_open: true,
+    categories: [],
+    maintenance: null,
+  };
   assert.deepEqual(plain(await load(async () => ({ ok: false }))), open);
   assert.deepEqual(
     plain(

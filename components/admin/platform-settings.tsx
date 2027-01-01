@@ -18,6 +18,7 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
+import { MaintenanceCard } from "@/components/admin/maintenance-card";
 import { EMAIL_KINDS } from "@/lib/activity-log";
 import type { Schemas } from "@/lib/api/client";
 
@@ -54,8 +55,10 @@ const EMAILS: { heading: string; kinds: [Email, string][] }[] = [
 
 export function PlatformSettings({
   settings,
+  now,
 }: {
   settings: Schemas["PlatformSettings"];
+  now: number;
 }) {
   const toast = useToast();
   const [saving, startSaving] = useTransition();
@@ -101,8 +104,9 @@ export function PlatformSettings({
       <Card>
         <h2 className="text-base font-semibold">Banner</h2>
         <p className="mt-1 text-sm text-muted">
-          A message at the top of every page, for everyone. People see it on the
-          next page they load. It doesn&apos;t stop anyone using Trybe.
+          A message at the top of every page, for everyone. People who are
+          signed in see it at once, and visitors on the next page they load. It
+          doesn&apos;t stop anyone using Trybe.
         </p>
         <form
           className="mt-4 space-y-4"
@@ -149,6 +153,8 @@ export function PlatformSettings({
         </form>
         {problem("banner")}
       </Card>
+
+      <MaintenanceCard maintenance={settings.maintenance} now={now} />
 
       <Card>
         <Switch

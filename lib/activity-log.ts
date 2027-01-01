@@ -165,6 +165,19 @@ export function describe(entry: ActivityEntry): {
       return { title: `Trybe stopped featuring ${event}` };
     case "admin.settings_changed":
       return { title: "Changed platform settings", meta: settingsChange(d) };
+    case "admin.maintenance_planned":
+      return { title: "Planned maintenance", meta: text(d, "message") };
+    case "admin.maintenance_ended":
+      return {
+        title: d.started ? "Reopened Trybe" : "Cancelled planned maintenance",
+      };
+    case "admin.update_posted":
+      return {
+        title: `Posted an update to ${text(d, "audience")}`,
+        meta: text(d, "title"),
+      };
+    case "admin.update_removed":
+      return { title: "Removed an update", meta: text(d, "title") };
     case "admin.two_step_reset":
       return { title: "Two-step verification reset" };
     case "system.error":

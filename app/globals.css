@@ -2590,8 +2590,12 @@ em {
     padding: 6px 8px;
   }
 }
-/* Icon above label, so every section fits a narrow phone. */
+/* Icon above label in two rows, so every section fits a narrow phone. */
 @media (max-width: 599px) {
+  .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .admin-nav .organizer-nav-item {
     flex-direction: column;
     gap: 2px;

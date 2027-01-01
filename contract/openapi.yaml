@@ -86,6 +86,27 @@ paths:
           description: Current state
           content: { application/json: { schema: { $ref: "#/components/schemas/Platform" } } }
 
+  /platform/updates:
+    get:
+      tags: [system]
+      operationId: listPlatformUpdates
+      summary: What Trybe's administrators told people like the caller, newest first
+      description: The newest 50. An administrator sees updates for every audience.
+      x-account: authenticated-bound
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: Updates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PlatformUpdate" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
   # ------------------------------------------------------------------ accounts
   /me/account:
     get:
@@ -1710,6 +1731,79 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSettings" } } }
         "400": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /admin/maintenance:
+    post:
+      tags: [admin]
+      operationId: planMaintenance
+      summary: Plan maintenance, replacing any already planned
+      description: >-
+        Everyone is notified and sees a countdown. From the start, every change is refused
+        with 423 (maintenance), except by administrators and except checking guests in,
+        until an administrator reopens Trybe. Reading keeps working.
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message, starts_in_minutes, lasts_minutes]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 200 }
+                starts_in_minutes: { type: integer, format: int32, minimum: 0, maximum: 10080, description: 0 starts at once }
+                lasts_minutes: { type: integer, format: int32, minimum: 5, maximum: 1440, description: An estimate shown to people }
+      responses:
+        "200":
+          description: The settings after the change
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSettings" } } }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [admin]
+      operationId: endMaintenance
+      summary: Reopen Trybe, or cancel planned maintenance
+      description: The update that announced it is removed. Does nothing when none is planned.
+      x-account: admin
+      x-milestone: V2-3
+      responses:
+        "200":
+          description: The settings after the change
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformSettings" } } }
+  /admin/updates:
+    post:
+      tags: [admin]
+      operationId: postPlatformUpdate
+      summary: Post an update about Trybe and notify everyone it is for
+      x-account: admin
+      x-milestone: V2-3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body, audience]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 100 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+                audience: { $ref: "#/components/schemas/UpdateAudience" }
+      responses:
+        "201":
+          description: The update
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformUpdate" } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /admin/updates/{updateId}:
+    delete:
+      tags: [admin]
+      operationId: removePlatformUpdate
+      summary: Remove an update and its notifications
+      x-account: admin
+      x-milestone: V2-3
+      parameters:
+        - { name: updateId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/activity:
     get:
       tags: [admin]
@@ -2922,11 +3016,35 @@ components:
         previous_30_days: { type: integer }
     Platform:
       type: object
-      required: [banner, signups_open, categories]
+      required: [banner, signups_open, categories, maintenance]
       properties:
         banner: { type: [string, "null"], description: A message for everyone at the top of every page }
         signups_open: { type: boolean }
         categories: { type: array, items: { type: string }, description: The categories an event can choose from }
+        maintenance:
+          description: Planned maintenance, or maintenance under way once starts_at has passed
+          oneOf:
+            - $ref: "#/components/schemas/Maintenance"
+            - type: "null"
+    Maintenance:
+      type: object
+      required: [message, starts_at, ends_at]
+      properties:
+        message: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time, description: "An estimate: an administrator reopens Trybe" }
+    UpdateAudience:
+      type: string
+      enum: [everyone, attendees, organizers]
+    PlatformUpdate:
+      type: object
+      required: [id, title, body, audience, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string, description: Plain text with line breaks }
+        audience: { $ref: "#/components/schemas/UpdateAudience" }
+        created_at: { type: string, format: date-time }
     SwitchableEmail:
       type: string
       description: Team invitations and event reports are not listed, because someone asked for each of them
@@ -3273,7 +3391,7 @@ components:
               created_at: { type: string, format: date-time }
     NotificationKind:
       type: string
-      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received, event_taken_down, event_put_back, verification_submitted, verification_decided]
+      enum: [connection_request, connection_accepted, message, organizer_update, question_answered, welcome, registered, registration_milestone, checkin_milestone, question_asked, report_received, event_taken_down, event_put_back, verification_submitted, verification_decided, platform_update]
       description: |
         question_answered: the organizer answered the caller's question (subject_id is the question). It follows the organizer_update preference.
         The rest have no preference switch, and their text gives any number:
@@ -3286,6 +3404,7 @@ components:
         - event_taken_down, event_put_back: to the organizer when Trybe takes their event down or puts it back.
         - verification_submitted: to administrators when an organizer sends business details (subject_id is the organizer's account), merged per organizer while unread.
         - verification_decided: to the organizer when their business details are approved, declined or the approval is withdrawn.
+        - platform_update: an administrator posted an update about Trybe (subject_id is the update, the text its title).
     Notification:
       type: object
       required: [id, kind, created_at, read]
