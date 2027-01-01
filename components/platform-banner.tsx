@@ -59,7 +59,7 @@ function MaintenanceNotice({
       aria-label="Maintenance"
       className="border-b border-line bg-ink px-4 py-2 text-center text-sm break-words text-paper"
     >
-      <strong>{maintenance.message}</strong>{" "}
+      <strong className="block">{maintenance.message}</strong>
       {started ? (
         <>
           Trybe is closed for maintenance. You can look around, but nothing you
