@@ -55,7 +55,7 @@ export function endsAccess(
 /**
  * Public origin of the API for the socket upgrade (`NEXT_PUBLIC_API_URL`). It is
  * separate from the server-only `API_INTERNAL_URL` because the browser connects
- * to it directly. Null means live updates are off and the thread polls instead.
+ * to it directly. Null means live updates are off.
  */
 export function socketOrigin(): string | null {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();

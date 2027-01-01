@@ -254,7 +254,9 @@ export function ConversationThread({
     }
     setBlocked(true);
     setBlockOpen(false);
-    setNotice("Blocked. This conversation is now read-only.");
+    setNotice(
+      "Blocked. You're no longer connected, and this chat will leave your inbox.",
+    );
   }
 
   if (loading) {
@@ -291,7 +293,7 @@ export function ConversationThread({
 
   const other = conversation.other;
   const groups = groupMessagesByDay(messages);
-  const liveLabel = LIVE_LABELS[live.status];
+  const liveLabel = state.locked ? "" : LIVE_LABELS[live.status];
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-8rem)] w-full max-w-2xl flex-col px-4 pt-4 pb-2 sm:h-[calc(100dvh-10rem)]">
@@ -503,7 +505,7 @@ export function ConversationThread({
         open={blockOpen}
         onClose={() => setBlockOpen(false)}
         title={`Block ${other.full_name}?`}
-        description="They won't be able to message you, and this conversation becomes read-only. You can unblock them later."
+        description="They won't be able to message you or find your profile. You'll be disconnected, and this chat will leave your inbox."
         actions={
           <>
             <Button variant="secondary" onClick={() => setBlockOpen(false)}>

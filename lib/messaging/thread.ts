@@ -150,7 +150,7 @@ export function composerState({
     return {
       locked: true,
       canSubmit: false,
-      reason: "You blocked this person. Unblock them to message again.",
+      reason: "You blocked this person, so you can't message each other.",
       length,
     };
   if (!canSend)
