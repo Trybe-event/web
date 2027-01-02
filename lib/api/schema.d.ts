@@ -1928,6 +1928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{conversationId}/messages/{messageId}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["ConversationId"];
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** React to a message; a second emoji replaces the first */
+        put: operations["setReaction"];
+        post?: never;
+        delete: operations["removeReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations/{conversationId}/read": {
         parameters: {
             query?: never;
@@ -3062,7 +3082,24 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            /** @description The message this one answers */
+            reply_to?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                sender_id: string;
+                /** @description Its first 200 characters */
+                body: string;
+            };
+            /** @description At most one from each person; empty in the conversation list */
+            reactions: {
+                /** Format: uuid */
+                attendee_id: string;
+                emoji: string;
+            }[];
         };
+        /** @enum {string} */
+        ReactionEmoji: "👍" | "❤️" | "😂" | "😮" | "😢" | "🙏" | "👏" | "🔥" | "🎉" | "💯" | "🙌" | "💪" | "🤝" | "👋" | "👌" | "✅" | "👀" | "🤔" | "😊" | "😍" | "😎" | "🤣" | "😅" | "🥳" | "😭" | "😡" | "👎" | "💡" | "🚀" | "☕";
     };
     responses: {
         /** @description Error */
@@ -6308,6 +6345,11 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /**
+                     * Format: uuid
+                     * @description The message this one answers; it must be in the same conversation
+                     */
+                    reply_to_id?: string;
                 };
             };
         };
@@ -6322,6 +6364,59 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+        };
+    };
+    setReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["ConversationId"];
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    emoji: components["schemas"]["ReactionEmoji"];
+                };
+            };
+        };
+        responses: {
+            /** @description Set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    removeReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["ConversationId"];
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; also when there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     markConversationRead: {

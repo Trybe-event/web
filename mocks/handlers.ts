@@ -216,6 +216,7 @@ let messages: ApiSchemas["Message"][] = [
     sender_id: connectedActor.attendee_id,
     body: "Hey! Great meeting you at the event.",
     created_at: "2026-10-16T10:15:00Z",
+    reactions: [],
   },
   {
     id: "m1000000-0000-0000-0000-000000000002",
@@ -223,6 +224,7 @@ let messages: ApiSchemas["Message"][] = [
     sender_id: demoSelfAttendeeId,
     body: "You too. Your talk on onboarding stuck with me.",
     created_at: "2026-10-16T10:18:00Z",
+    reactions: [],
   },
   {
     id: "m1000000-0000-0000-0000-000000000003",
@@ -230,6 +232,7 @@ let messages: ApiSchemas["Message"][] = [
     sender_id: connectedActor.attendee_id,
     body: "Thanks! Want to swap notes next week?",
     created_at: "2026-10-16T10:20:00Z",
+    reactions: [],
   },
 ];
 
@@ -562,7 +565,11 @@ export const apiMockHandlers = [
       );
       if (!conversation)
         return notFound("That conversation isn't in your inbox.");
-      const body = (await request.json()) as { body?: string };
+      const body = (await request.json()) as {
+        body?: string;
+        reply_to_id?: string;
+      };
+      const quoted = messages.find((m) => m.id === body.reply_to_id);
       const text = (body.body ?? "").trim();
       if (text.length < 1 || text.length > 4000)
         return HttpResponse.json<ApiSchemas["Error"]>(
@@ -587,11 +594,50 @@ export const apiMockHandlers = [
         sender_id: demoSelfAttendeeId,
         body: text,
         created_at: now(),
+        reactions: [],
+        ...(quoted && {
+          reply_to: {
+            id: quoted.id,
+            sender_id: quoted.sender_id,
+            body: quoted.body.slice(0, 200),
+          },
+        }),
       };
       messages = [...messages, message];
       setConversation(conversationId, { last_message: message });
       return HttpResponse.json(message, { status: 201 });
     },
+  ),
+
+  ...[http.put, http.delete].map((method) =>
+    method(
+      "/api/conversations/:conversationId/messages/:messageId/reaction",
+      async ({ params, request }) => {
+        const mine =
+          request.method === "PUT"
+            ? [
+                {
+                  attendee_id: demoSelfAttendeeId,
+                  emoji: ((await request.json()) as { emoji: string }).emoji,
+                },
+              ]
+            : [];
+        messages = messages.map((m) =>
+          m.id === params.messageId
+            ? {
+                ...m,
+                reactions: [
+                  ...m.reactions.filter(
+                    (r) => r.attendee_id !== demoSelfAttendeeId,
+                  ),
+                  ...mine,
+                ],
+              }
+            : m,
+        );
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
   ),
 
   http.post("/api/conversations/:conversationId/read", ({ params }) => {

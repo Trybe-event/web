@@ -224,3 +224,83 @@ export function shouldMarkRead(
   if (!newest) return false;
   return lastMarkedAt === null || newest > lastMarkedAt;
 }
+
+export type ReactionEmoji = components["schemas"]["ReactionEmoji"];
+
+// Shown first, then behind the plus. Together they are the contract's list.
+export const QUICK_EMOJIS: ReactionEmoji[] = [
+  "👍",
+  "❤️",
+  "😂",
+  "😮",
+  "😢",
+  "🙏",
+];
+export const MORE_EMOJIS: ReactionEmoji[] = [
+  ...(["👏", "🔥", "🎉", "💯", "🙌", "💪", "🤝", "👋"] as const),
+  ...(["👌", "✅", "👀", "🤔", "😊", "😍", "😎", "🤣"] as const),
+  ...(["😅", "🥳", "😭", "😡", "👎", "💡", "🚀", "☕"] as const),
+];
+
+/** What to show under a message, and how to say it. Null without reactions. */
+export function reactionSummary(
+  reactions: Message["reactions"],
+  other: { attendee_id: string; full_name: string },
+): { shown: string; label: string } | null {
+  if (reactions.length === 0) return null;
+  const emojis = [...new Set(reactions.map((r) => r.emoji))];
+  const people = reactions.map(
+    (r) =>
+      `${r.emoji} from ${r.attendee_id === other.attendee_id ? other.full_name : "you"}`,
+  );
+  return {
+    shown:
+      emojis.join("") +
+      (reactions.length > emojis.length ? ` ${reactions.length}` : ""),
+    label: `Reactions: ${people.join(", ")}`,
+  };
+}
+
+/** The viewer's reaction, if any. */
+export const ownReaction = (message: Message, otherId: string) =>
+  message.reactions.find((r) => r.attendee_id !== otherId)?.emoji;
+
+/** The message with the viewer's own reaction set, or taken away. */
+export function withReaction(
+  message: Message,
+  viewerId: string,
+  otherId: string,
+  emoji: string | undefined,
+): Message {
+  const theirs = message.reactions.filter((r) => r.attendee_id === otherId);
+  return {
+    ...message,
+    reactions: emoji ? [...theirs, { attendee_id: viewerId, emoji }] : theirs,
+  };
+}
+
+const START_PX = 10;
+const REPLY_PX = 56;
+const MAX_PX = 76;
+
+/**
+ * Where a finger has taken a message. Sliding either way far enough answers it; a mostly
+ * vertical move is scrolling.
+ */
+export function swipeStep(dx: number, dy: number, swiping: boolean) {
+  const across = Math.abs(dx);
+  const started = swiping || (across > START_PX && across > Math.abs(dy) * 1.5);
+  if (!started)
+    return {
+      swiping: false,
+      cancelled: Math.abs(dy) > START_PX,
+      offset: 0,
+      reply: false,
+    };
+  return {
+    swiping: true,
+    cancelled: false,
+    offset: Math.sign(dx) * Math.min(across, MAX_PX),
+    reply: across >= REPLY_PX,
+  };
+}
