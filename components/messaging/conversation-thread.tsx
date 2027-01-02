@@ -6,6 +6,7 @@ import {
   EllipsisVertical,
   Flag,
   SendHorizontal,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -29,7 +30,6 @@ import {
   Dialog,
   EmptyState,
   Skeleton,
-  cn,
 } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api/client";
 import { subscribeLive } from "@/lib/live-events";
@@ -41,15 +41,20 @@ import {
   groupMessagesByDay,
   isOwnMessage,
   mergeMessages,
-  messageTimeLabel,
   messagesSince,
   newestIncomingAt,
   olderPageCursor,
+  ownReaction,
   shouldMarkRead,
+  withReaction,
   type Conversation,
   type Message,
+  type ReactionEmoji,
 } from "@/lib/messaging/thread";
 import { refresher } from "@/lib/refresher";
+
+import { MessageMenu } from "./message-menu";
+import { MessageRow } from "./message-row";
 
 const PAGE_SIZE = 25;
 // With a message arriving and being read all the time, this keeps one open chat under the
@@ -95,6 +100,9 @@ export function ConversationThread({
   const draftKey = `${conversationId}:${conversation?.other.attendee_id ?? ""}`;
   const body = useDraft(draftKey);
   const [sending, setSending] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message>();
+  const [options, setOptions] = useState<{ id: string; bubble: HTMLElement }>();
+  const box = useRef<HTMLTextAreaElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const visible = useSyncExternalStore(
     watchVisibility,
@@ -120,7 +128,16 @@ export function ConversationThread({
             signal,
             params: {
               path: { conversationId },
-              query: { cursor, limit: PAGE_SIZE },
+              // Reads what is on screen again, so a reaction to an older message shows too.
+              // shortcut: live only for the newest 100, the most the API returns at once;
+              // older ones update when the chat is opened again.
+              query: {
+                cursor,
+                limit: Math.min(
+                  100,
+                  Math.max(PAGE_SIZE, confirmed.current.length),
+                ),
+              },
             },
           },
         );
@@ -235,6 +252,7 @@ export function ConversationThread({
       return;
     }
     stickToBottom.current = false;
+    confirmed.current = mergeMessages(confirmed.current, page.items);
     setMessages((current) => mergeMessages(current, page.items));
     setOlderCursor(olderPageCursor(page));
     requestAnimationFrame(() => {
@@ -249,14 +267,16 @@ export function ConversationThread({
     event.preventDefault();
     if (!state.canSubmit) return;
     const text = body.trim();
+    const quoted = replyTo;
     setDraft(draftKey, () => "");
+    setReplyTo(undefined);
     setSending(true);
     setFailure(null);
     stickToBottom.current = true;
     const result = await api
       .POST("/conversations/{conversationId}/messages", {
         params: { path: { conversationId } },
-        body: { body: text },
+        body: { body: text, reply_to_id: quoted?.id },
       })
       .catch(() => undefined);
     setSending(false);
@@ -267,10 +287,60 @@ export function ConversationThread({
     }
     // Nothing typed is lost: the text goes back in front of anything written since.
     setDraft(draftKey, (now) => (now ? `${text}\n${now}` : text));
+    setReplyTo((now) => now ?? quoted);
     if (result?.response.status === 403) setRefused(true);
     else
       setFailure(
         errorMessage(result?.error, "Your message wasn't sent. Try again."),
+      );
+  }
+
+  function startReply(message: Message) {
+    setReplyTo(message);
+    box.current?.focus();
+  }
+
+  function jumpTo(id: string) {
+    stickToBottom.current = false;
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-message="${id}"]`,
+    );
+    row?.scrollIntoView({ block: "center" });
+    row?.animate(
+      [{ backgroundColor: "var(--lime)" }, { backgroundColor: "transparent" }],
+      { duration: 1200 },
+    );
+  }
+
+  // Shows at once; the live stream then brings what the API stored.
+  async function react(message: Message, emoji: ReactionEmoji | undefined) {
+    if (!otherId) return;
+    const update = (change: (m: Message) => Message) =>
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? change(m) : m)),
+      );
+    const before = ownReaction(message, otherId);
+    update((m) => withReaction(m, "viewer", otherId, emoji));
+    setFailure(null);
+    const params = { path: { conversationId, messageId: message.id } };
+    const path =
+      "/conversations/{conversationId}/messages/{messageId}/reaction" as const;
+    const result = await (
+      emoji
+        ? api.PUT(path, { params, body: { emoji } })
+        : api.DELETE(path, { params })
+    ).catch(() => undefined);
+    if (result?.response.ok) return;
+    // Unless another one was picked since.
+    update((m) =>
+      ownReaction(m, otherId) === emoji
+        ? withReaction(m, "viewer", otherId, before)
+        : m,
+    );
+    if (result?.response.status === 403) setRefused(true);
+    else
+      setFailure(
+        errorMessage(result?.error, "Your reaction wasn't saved. Try again."),
       );
   }
 
@@ -318,6 +388,7 @@ export function ConversationThread({
 
   const other = conversation.other;
   const groups = groupMessagesByDay(messages);
+  const chosen = options && messages.find((m) => m.id === options.id);
 
   return (
     <div className="flex h-full flex-col">
@@ -394,60 +465,24 @@ export function ConversationThread({
                 {group.label}
               </h2>
               <ol className="flex flex-col gap-1.5">
-                {group.messages.map((message) => {
-                  const mine = isOwnMessage(message, other.attendee_id);
-                  return (
-                    <li
-                      key={message.id}
-                      className={cn(
-                        "group flex items-center",
-                        mine && "justify-end",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "max-w-[80%] rounded-2xl px-3.5 py-2",
-                          mine
-                            ? "rounded-br-sm bg-ink text-paper"
-                            : "rounded-bl-sm border border-line bg-surface",
-                        )}
-                      >
-                        <span className="sr-only">
-                          {mine ? "You" : other.full_name}:{" "}
-                        </span>
-                        <p className="text-sm wrap-anywhere whitespace-pre-wrap">
-                          {message.body}
-                        </p>
-                        <time
-                          dateTime={message.created_at}
-                          title={new Date(message.created_at).toLocaleString()}
-                          className={cn(
-                            "mt-0.5 block text-right text-[11px]",
-                            mine ? "text-paper/75" : "text-muted",
-                          )}
-                        >
-                          {messageTimeLabel(message.created_at)}
-                        </time>
-                      </div>
-                      {!mine && (
-                        <button
-                          type="button"
-                          aria-label="Report this message"
-                          className="inline-flex size-11 shrink-0 items-center justify-center text-muted hover:text-ink focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
-                          onClick={() =>
-                            setReporting({
-                              type: "message",
-                              id: message.id,
-                              title: "Report this message?",
-                            })
-                          }
-                        >
-                          <Flag size={13} aria-hidden="true" />
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
+                {group.messages.map((message) => (
+                  <MessageRow
+                    key={message.id}
+                    message={message}
+                    other={other}
+                    onReply={
+                      state.locked ? undefined : () => startReply(message)
+                    }
+                    onOptions={(bubble) =>
+                      setOptions({ id: message.id, bubble })
+                    }
+                    onJump={
+                      messages.some((m) => m.id === message.reply_to?.id)
+                        ? () => jumpTo(message.reply_to!.id)
+                        : undefined
+                    }
+                  />
+                ))}
               </ol>
             </section>
           ))}
@@ -476,9 +511,34 @@ export function ConversationThread({
             {body}
           </p>
         )}
+        {!state.locked && replyTo && (
+          <div className="mb-2 flex items-center gap-2 rounded-lg border-l-4 border-lime bg-paper pl-3">
+            <div className="min-w-0 flex-1 py-1.5">
+              <p role="status" className="truncate text-xs font-semibold">
+                Replying to{" "}
+                {isOwnMessage(replyTo, other.attendee_id)
+                  ? "yourself"
+                  : other.full_name}
+              </p>
+              <p className="truncate text-sm text-muted">{replyTo.body}</p>
+            </div>
+            <button
+              type="button"
+              aria-label="Cancel reply"
+              className="inline-flex size-11 shrink-0 items-center justify-center text-muted hover:text-ink"
+              onClick={() => {
+                setReplyTo(undefined);
+                box.current?.focus();
+              }}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {!state.locked && (
           <form onSubmit={submit} className="flex items-end gap-2">
             <textarea
+              ref={box}
               rows={1}
               aria-label={`Message ${other.full_name}`}
               aria-describedby={state.reason ? "composer-reason" : undefined}
@@ -491,6 +551,7 @@ export function ConversationThread({
                 setDraft(draftKey, () => text);
               }}
               onKeyDown={(event) => {
+                if (event.key === "Escape") setReplyTo(undefined);
                 if (
                   event.key === "Enter" &&
                   !event.shiftKey &&
@@ -556,6 +617,25 @@ export function ConversationThread({
           </Button>
         </div>
       </Dialog>
+      {chosen && (
+        <MessageMenu
+          key={chosen.id}
+          message={chosen}
+          bubble={options.bubble}
+          otherId={other.attendee_id}
+          ended={state.locked}
+          onReact={(emoji) => void react(chosen, emoji)}
+          onReply={() => startReply(chosen)}
+          onReport={() =>
+            setReporting({
+              type: "message",
+              id: chosen.id,
+              title: "Report this message?",
+            })
+          }
+          onClose={() => setOptions(undefined)}
+        />
+      )}
       <BlockDialog
         person={
           blockOpen

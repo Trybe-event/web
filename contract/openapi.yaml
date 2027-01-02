@@ -2296,12 +2296,46 @@ paths:
             schema:
               type: object
               required: [body]
-              properties: { body: { type: string, minLength: 1, maxLength: 4000 } }
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                reply_to_id: { type: string, format: uuid, description: The message this one answers; it must be in the same conversation }
       responses:
         "201":
           description: Sent
           content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } }
         "403": { $ref: "#/components/responses/Error" }
+  /conversations/{conversationId}/messages/{messageId}/reaction:
+    parameters:
+      - { $ref: "#/components/parameters/ConversationId" }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messaging]
+      operationId: setReaction
+      summary: React to a message; a second emoji replaces the first
+      x-account: attendee
+      x-milestone: M4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emoji]
+              properties: { emoji: { $ref: "#/components/schemas/ReactionEmoji" } }
+      responses:
+        "204": { description: Set }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [messaging]
+      operationId: removeReaction
+      x-account: attendee
+      x-milestone: M4
+      responses:
+        "204": { description: Removed; also when there was none }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /conversations/{conversationId}/read:
     parameters: [{ $ref: "#/components/parameters/ConversationId" }]
     post:
@@ -3426,10 +3460,30 @@ components:
         can_send: { type: boolean, description: False after disconnect or block }
     Message:
       type: object
-      required: [id, conversation_id, sender_id, body, created_at]
+      required: [id, conversation_id, sender_id, body, created_at, reactions]
       properties:
         id: { type: string, format: uuid }
         conversation_id: { type: string, format: uuid }
         sender_id: { type: string, format: uuid }
         body: { type: string }
         created_at: { type: string, format: date-time }
+        reply_to:
+          type: object
+          description: The message this one answers
+          required: [id, sender_id, body]
+          properties:
+            id: { type: string, format: uuid }
+            sender_id: { type: string, format: uuid }
+            body: { type: string, description: Its first 200 characters }
+        reactions:
+          type: array
+          description: At most one from each person; empty in the conversation list
+          items:
+            type: object
+            required: [attendee_id, emoji]
+            properties:
+              attendee_id: { type: string, format: uuid }
+              emoji: { type: string }
+    ReactionEmoji:
+      type: string
+      enum: ["👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "🔥", "🎉", "💯", "🙌", "💪", "🤝", "👋", "👌", "✅", "👀", "🤔", "😊", "😍", "😎", "🤣", "😅", "🥳", "😭", "😡", "👎", "💡", "🚀", "☕"]
