@@ -194,7 +194,7 @@ test("flat zero, empty and single-point charts remain readable without invalid c
     assert.ok(!rendered.includes("Infinity"));
     assert.ok(
       rendered.includes(
-        points.length ? "Daily registrations" : "No daily registrations",
+        points.length ? "Daily registrations" : "No registrations to show yet",
       ),
     );
   }

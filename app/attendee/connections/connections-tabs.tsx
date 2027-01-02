@@ -93,6 +93,7 @@ export function ConnectionsTabs({
   // Inside an event: only requests and connections from that event.
   scope?: EventScope;
 } = {}) {
+  const { people } = scopedPaths(scope);
   const visibleTabOrder: readonly Tab[] =
     mode === "connections"
       ? ["connected"]
@@ -476,30 +477,29 @@ export function ConnectionsTabs({
             }
             className="mt-6 flex flex-col gap-3"
           >
-            {tab === "connected" ? (
-              connected.length === 0 ? (
-                <EmptyState title={TAB_EMPTY.connected.title}>
-                  <p>{TAB_EMPTY.connected.body}</p>
-                </EmptyState>
-              ) : (
-                connected.map((connection) => (
-                  <ConnectionCard
-                    key={connection.id}
-                    connection={connection}
-                    href={profileHref(
-                      slugByEventId.get(connection.origin_event_id),
-                      connection.other.attendee_id,
-                    )}
-                    opening={openingId === connection.id}
-                    onMessage={() => void openConversation(connection)}
-                    onDisconnect={() => setConfirming(connection)}
-                  />
-                ))
-              )
-            ) : requests[tab].length === 0 ? (
-              <EmptyState title={TAB_EMPTY[tab].title}>
+            {(tab === "connected" ? connected : requests[tab]).length === 0 ? (
+              <EmptyState
+                title={TAB_EMPTY[tab].title}
+                action={
+                  <ButtonLink href={people.href}>{people.label}</ButtonLink>
+                }
+              >
                 <p>{TAB_EMPTY[tab].body}</p>
               </EmptyState>
+            ) : tab === "connected" ? (
+              connected.map((connection) => (
+                <ConnectionCard
+                  key={connection.id}
+                  connection={connection}
+                  href={profileHref(
+                    slugByEventId.get(connection.origin_event_id),
+                    connection.other.attendee_id,
+                  )}
+                  opening={openingId === connection.id}
+                  onMessage={() => void openConversation(connection)}
+                  onDisconnect={() => setConfirming(connection)}
+                />
+              ))
             ) : (
               requests[tab].map((request) => (
                 <RequestCard

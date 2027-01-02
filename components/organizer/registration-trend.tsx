@@ -10,7 +10,12 @@ export function RegistrationTrend({ points }: { points: RegistrationPoint[] }) {
   const firstPoint = sortedPoints[0];
   const lastPoint = sortedPoints[sortedPoints.length - 1];
   if (!firstPoint || !lastPoint)
-    return <p className="text-sm text-muted">No daily registrations yet.</p>;
+    return (
+      <p className="text-sm text-muted">
+        No registrations to show yet. Each day&apos;s total appears here once
+        people are admitted.
+      </p>
+    );
   const maximum = Math.max(
     1,
     ...sortedPoints.map((point) => point.registrations),

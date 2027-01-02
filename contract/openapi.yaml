@@ -2336,6 +2336,22 @@ paths:
         "204": { description: Removed; also when there was none }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /conversations/{conversationId}/messages/{messageId}/link-image:
+    parameters:
+      - { $ref: "#/components/parameters/ConversationId" }
+      - { name: messageId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messaging]
+      operationId: getLinkImage
+      summary: The picture of a message's link; Trybe's own small copy
+      x-account: attendee
+      x-milestone: M4
+      responses:
+        "200":
+          description: The picture
+          content: { image/jpeg: { schema: { type: string, format: binary } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /conversations/{conversationId}/read:
     parameters: [{ $ref: "#/components/parameters/ConversationId" }]
     post:
@@ -3484,6 +3500,22 @@ components:
             properties:
               attendee_id: { type: string, format: uuid }
               emoji: { type: string }
+        link:
+          type: object
+          description: The page behind the message's first link. It appears shortly after sending and is missing when the page gave nothing to show
+          required: [url, title]
+          properties:
+            url: { type: string }
+            title: { type: string }
+            description: { type: string }
+            image:
+              type: object
+              description: The size of the picture, which getLinkImage returns
+              required: [width, height]
+              properties:
+                width: { type: integer }
+                height: { type: integer }
+        link_loading: { type: boolean, description: "True for up to 30 seconds while the page behind the link is read. A chat event follows when it ends, with or without a link" }
     ReactionEmoji:
       type: string
       enum: ["👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "🔥", "🎉", "💯", "🙌", "💪", "🤝", "👋", "👌", "✅", "👀", "🤔", "😊", "😍", "😎", "🤣", "😅", "🥳", "😭", "😡", "👎", "💡", "🚀", "☕"]

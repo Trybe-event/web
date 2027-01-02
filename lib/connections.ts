@@ -149,15 +149,15 @@ export const TAB_ORDER: readonly Tab[] = ["incoming", "outgoing", "connected"];
 export const TAB_EMPTY: Record<Tab, { title: string; body: string }> = {
   incoming: {
     title: "No pending requests",
-    body: "When someone at your events asks to connect, their request appears here.",
+    body: "When someone at your events asks to connect, you can accept or decline it here. You can also find people and ask first.",
   },
   outgoing: {
     title: "No outgoing requests",
-    body: "Requests you send to people at your events appear here until they answer.",
+    body: "Find someone at your event and ask to connect. Your request stays here until they answer.",
   },
   connected: {
     title: "No connections yet",
-    body: "Accept a request, or send one of your own, and the connection appears here.",
+    body: "Find people at your event and ask to connect, or accept a request. Then you can message each other.",
   },
 };
 

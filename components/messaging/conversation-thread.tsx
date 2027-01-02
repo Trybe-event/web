@@ -113,6 +113,7 @@ export function ConversationThread({
   const lastMarkedAt = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const followedHeight = useRef(0);
   // What earlier reloads returned, which a message sent from here is not part of.
   const confirmed = useRef<Message[]>([]);
   const retry = useRef<() => void>(undefined);
@@ -222,10 +223,13 @@ export function ConversationThread({
     if (!list) return;
     const follow = () => {
       if (stickToBottom.current) list.scrollTop = list.scrollHeight;
+      followedHeight.current = list.scrollHeight;
     };
     follow();
     const resized = new ResizeObserver(follow);
     resized.observe(list);
+    // The messages too: a link's card or a reaction makes one taller after it arrived.
+    if (list.firstElementChild) resized.observe(list.firstElementChild);
     return () => resized.disconnect();
   }, [newestId, shown]);
 
@@ -282,7 +286,8 @@ export function ConversationThread({
     setSending(false);
     const sent = result?.data;
     if (sent) {
-      setMessages((current) => mergeMessages(current, [sent]));
+      // The live stream may have brought a newer copy already, with its card.
+      setMessages((current) => mergeMessages([sent], current));
       return;
     }
     // Nothing typed is lost: the text goes back in front of anything written since.
@@ -435,10 +440,12 @@ export function ConversationThread({
         tabIndex={0}
         onScroll={(event) => {
           const list = event.currentTarget;
+          // A message just grew and follow() hasn't run: that distance isn't the reader's.
+          if (list.scrollHeight !== followedHeight.current) return;
           stickToBottom.current =
             list.scrollHeight - list.scrollTop - list.clientHeight < 120;
         }}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-paper px-3 py-3 lg:px-4"
+        className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-paper px-3 py-3 lg:px-4"
       >
         {/* Few messages sit at the bottom, next to the message box. */}
         <div className="mt-auto">
