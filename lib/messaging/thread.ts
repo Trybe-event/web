@@ -22,8 +22,7 @@ export function byOldestFirst(left: Message, right: Message): number {
 
 /**
  * Fold a page of messages into the ones already held. Ids are the identity: a
- * message that arrives twice (socket echo plus REST response, or a backfill
- * overlapping the held page) appears once, and the newly fetched copy wins
+ * message that arrives twice (the answer to a send plus a reload overlapping it) appears once, and the newly fetched copy wins
  * because the server is the source of truth.
  */
 export function mergeMessages(
@@ -33,6 +32,29 @@ export function mergeMessages(
   const byId = new Map(held.map((message) => [message.id, message]));
   for (const message of incoming) byId.set(message.id, message);
   return [...byId.values()].sort(byOldestFirst);
+}
+
+/**
+ * Everything newer than the last reload: reads back from the newest page until it meets a
+ * message an earlier reload returned, so a long gap leaves no hole. A message the viewer
+ * just sent doesn't count: older ones may be missing behind it. With nothing confirmed,
+ * one page is enough. Returns null when a page can't be read.
+ */
+export async function messagesSince(
+  confirmed: readonly Message[],
+  page: (cursor?: string) => Promise<MessagePage | null>,
+): Promise<{ items: Message[]; cursor: string | null } | null> {
+  const ids = new Set(confirmed.map((message) => message.id));
+  const items: Message[] = [];
+  let cursor: string | null = null;
+  do {
+    const next = await page(cursor ?? undefined);
+    if (!next) return null;
+    items.push(...next.items);
+    cursor = olderPageCursor(next);
+    if (next.items.some((message) => ids.has(message.id))) break;
+  } while (ids.size > 0 && cursor);
+  return { items, cursor };
 }
 
 /** The cursor for the next older page, or null when history is exhausted. */

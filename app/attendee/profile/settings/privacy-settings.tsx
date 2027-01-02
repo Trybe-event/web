@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { BlockedPeople } from "@/components/safety/blocked-people";
 import {
   Alert,
   ButtonLink,
@@ -83,6 +84,7 @@ export function PrivacySettings() {
           Choose what each link shows
         </ButtonLink>
       </Card>
+      <BlockedPeople />
     </div>
   );
 }

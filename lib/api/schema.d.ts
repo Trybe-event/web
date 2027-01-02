@@ -1382,7 +1382,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The people the caller has blocked */
+        get: operations["listBlocks"];
         put?: never;
         post: operations["blockAttendee"];
         delete?: never;
@@ -1953,49 +1954,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getUnreadTotals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ws/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Single-use ticket for opening the chat socket
-         * @description Browsers can't send the session on a WebSocket, and the web proxy can't carry an
-         *     upgrade, so the browser opens the socket on the API directly with a ticket from here
-         *     (requested through the proxy like any other call). A ticket works once, within 60 s.
-         */
-        post: operations["createSocketTicket"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ws": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * WebSocket upgrade for live chat; authorized on connect and on every action
-         * @description Opened directly on the API (not through the web proxy) with a ticket from
-         *     POST /ws/tickets, from the web app's origin only. Frames are JSON; see docs/messaging.md.
-         */
-        get: operations["chatSocket"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5451,6 +5409,34 @@ export interface operations {
             };
         };
     };
+    listBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            attendee_id: string;
+                            full_name: string;
+                            /** Format: date-time */
+                            blocked_at: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     blockAttendee: {
         parameters: {
             query?: never;
@@ -6176,7 +6162,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description text/event-stream of Notification objects */
+            /**
+             * @description text/event-stream. "notification" events carry a Notification object. "chat"
+             *     (a message, a read, a block or a disconnect), "activity" and "platform" events
+             *     only say that something changed; the page reloads it.
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6375,59 +6365,6 @@ export interface operations {
                     };
                 };
             };
-        };
-    };
-    createSocketTicket: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Ticket */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ticket: string;
-                        /** Format: date-time */
-                        expires_at: string;
-                    };
-                };
-            };
-        };
-    };
-    chatSocket: {
-        parameters: {
-            query: {
-                ticket: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Switching protocols */
-            101: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not used; the endpoint always upgrades */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
         };
     };
     getEventArchive: {

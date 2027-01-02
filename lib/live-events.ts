@@ -8,6 +8,8 @@ import { streamWhileVisible } from "./visible-stream";
 export type LiveListener = {
   // A pushed notification's JSON payload.
   message?: (data: string) => void;
+  // Something in the viewer's chats changed: a message, a read, a block or a disconnect.
+  chat?: () => void;
   // The viewer's activity log has new entries; reload it.
   activity?: () => void;
   // The banner, maintenance or sign-ups changed; reload them.
@@ -16,7 +18,8 @@ export type LiveListener = {
   connections?: () => void;
   // The stream (re)opened after a gap; fetch what may have been missed.
   resync?: () => void;
-  // Whether the stream is connected, for a status line.
+  // The stream opened (true, every time) or dropped. Chats also reload when it opens, so a
+  // message sent while it was opening is not missed.
   connected?: (open: boolean) => void;
 };
 
@@ -52,6 +55,7 @@ export function subscribeLive(listener: LiveListener): () => void {
         source.addEventListener("notification", (event) =>
           each((l) => l.message?.((event as MessageEvent<string>).data)),
         );
+        source.addEventListener("chat", () => each((l) => l.chat?.()));
         source.addEventListener("activity", () => each((l) => l.activity?.()));
         source.addEventListener("platform", () => each((l) => l.platform?.()));
         source.onopen = () => {

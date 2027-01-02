@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { LINK_LABELS } from "@/app/attendee/profile/labels";
 import { Alert, Avatar, Badge, ButtonLink, Card } from "@/components/ui";
 import { ConnectAttendee } from "@/components/events/connect-attendee";
+import { BlockButton } from "@/components/safety/block-dialog";
 import { ReportButton } from "@/components/safety/report-dialog";
 import { serverApi } from "@/lib/api/server";
 import { profileLinkHref } from "@/lib/connection-action";
@@ -144,14 +145,20 @@ export default async function AttendeeProfilePage({
         />
       </Card>
       {profile.attendee_id !== workspace.account.id && (
-        <ReportButton
-          label="Report this person"
-          target={{
-            type: "profile",
-            id: profile.attendee_id,
-            title: `Report ${profile.full_name}?`,
-          }}
-        />
+        <div className="flex flex-wrap gap-2">
+          <BlockButton
+            person={{ id: profile.attendee_id, name: profile.full_name }}
+            leaveTo={`/events/${encodeURIComponent(slug)}/attendees`}
+          />
+          <ReportButton
+            label="Report this person"
+            target={{
+              type: "profile",
+              id: profile.attendee_id,
+              title: `Report ${profile.full_name}?`,
+            }}
+          />
+        </div>
       )}
     </div>
   );

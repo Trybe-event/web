@@ -20,11 +20,8 @@ function loadModule(relativePath) {
     },
   }).outputText;
   const compiledModule = { exports: {} };
-  // The socket URL helper needs the standard URL classes; a fresh vm context
-  // doesn't inherit them.
   const run = vm.runInNewContext(
     `(function(require,module,exports){${compiled}\n})`,
-    { URL, URLSearchParams },
   );
   run(
     (name) => {
@@ -46,20 +43,11 @@ const {
   isOwnMessage,
   mergeMessages,
   messageTimeLabel,
+  messagesSince,
   newestIncomingAt,
   olderPageCursor,
   shouldMarkRead,
 } = loadModule("../lib/messaging/thread.ts");
-
-const {
-  chatSocketUrl,
-  endsAccess,
-  parseServerFrame,
-  pingFrame,
-  reconnectDelay,
-  shouldReconnect,
-  subscribeFrame,
-} = loadModule("../lib/messaging/chat-socket.ts");
 
 const OTHER = "attendee-other";
 
@@ -270,128 +258,11 @@ test("read receipts only fire for newer incoming messages", () => {
   );
 });
 
-test("the socket URL upgrades the API origin and carries the ticket", () => {
-  assert.equal(
-    chatSocketUrl("http://localhost:8080", "ticket-1"),
-    "ws://localhost:8080/ws?ticket=ticket-1",
-  );
-  assert.equal(
-    chatSocketUrl("https://api.trybe.example/", "a b"),
-    "wss://api.trybe.example/ws?ticket=a+b",
-  );
-  assert.equal(chatSocketUrl("not a url", "t"), null);
-  assert.equal(chatSocketUrl("ftp://api.trybe.example", "t"), null);
-});
-
-test("only message, unsubscribed and error frames are acted on", () => {
-  assert.deepEqual(plain(subscribeFrame("conversation-1")), {
-    type: "subscribe",
-    conversation_id: "conversation-1",
-  });
-  const frame = message("m1", "2026-10-16T10:00:00Z");
-  assert.deepEqual(
-    plain(parseServerFrame({ type: "message", message: frame })),
-    {
-      type: "message",
-      message: frame,
-    },
-  );
-  assert.deepEqual(
-    plain(
-      parseServerFrame(JSON.stringify({ type: "message", message: frame })),
-    ),
-    {
-      type: "message",
-      message: frame,
-    },
-  );
-  assert.equal(
-    parseServerFrame({ type: "message", message: { id: "m1" } }),
-    null,
-  );
-  assert.equal(parseServerFrame({ type: "typing" }), null);
-  assert.equal(parseServerFrame("{not json"), null);
-  assert.equal(parseServerFrame(null), null);
-  // The API's error frames carry an optional reason, never a message field.
-  assert.deepEqual(
-    plain(
-      parseServerFrame({
-        type: "error",
-        code: "forbidden",
-        conversation_id: "conversation-1",
-      }),
-    ),
-    { type: "error", code: "forbidden", conversation_id: "conversation-1" },
-  );
-  assert.deepEqual(
-    plain(
-      parseServerFrame({
-        type: "error",
-        code: "rate_limited",
-        reason: "Slow down a little.",
-      }),
-    ),
-    { type: "error", code: "rate_limited", reason: "Slow down a little." },
-  );
-  assert.deepEqual(
-    plain(
-      parseServerFrame({
-        type: "unsubscribed",
-        conversation_id: "conversation-1",
-        reason: "forbidden",
-      }),
-    ),
-    {
-      type: "unsubscribed",
-      conversation_id: "conversation-1",
-      reason: "forbidden",
-    },
-  );
-  assert.equal(parseServerFrame({ type: "error" }), null);
-  assert.deepEqual(plain(pingFrame()), { type: "ping" });
-});
-
-test("a block, disconnect or rejected subscription ends access", () => {
-  const id = "conversation-1";
-  const unsubscribed = (reason, conversation = id) => ({
-    type: "unsubscribed",
-    conversation_id: conversation,
-    reason,
-  });
-  assert.equal(endsAccess(unsubscribed("forbidden"), id), true);
-  assert.equal(endsAccess(unsubscribed("requested"), id), false);
-  assert.equal(
-    endsAccess(unsubscribed("forbidden", "conversation-2"), id),
-    false,
-    "another conversation's access is not this thread's",
-  );
-  assert.equal(endsAccess({ type: "error", code: "forbidden" }, id), true);
-  assert.equal(
-    endsAccess({ type: "error", code: "not_found", conversation_id: id }, id),
-    true,
-  );
-  assert.equal(
-    endsAccess(
-      { type: "error", code: "rate_limited", conversation_id: id },
-      id,
-    ),
-    false,
-    "a rate limit is temporary",
-  );
-  assert.equal(
-    endsAccess(
-      { type: "message", message: message("m1", "2026-10-16T10:00:00Z") },
-      id,
-    ),
-    false,
-  );
-});
-
 test("the inbox opens each conversation and the thread leads back", () => {
   // The thread is only reachable through the inbox (web#19), so the two screens
   // have to agree on the route even though they live on separate branches.
   const inbox = readFileSync(
-    new URL("../app/attendee/inbox/inbox-list.tsx", import.meta.url),
+    new URL("../components/messaging/inbox-list.tsx", import.meta.url),
     "utf8",
   );
   assert.match(
@@ -411,18 +282,69 @@ test("the inbox opens each conversation and the thread leads back", () => {
   );
 });
 
-test("reconnect waits back off and stop retrying a rejected session", () => {
-  assert.equal(reconnectDelay(0), 1000);
-  assert.equal(reconnectDelay(1), 2000);
-  assert.equal(reconnectDelay(2), 4000);
-  assert.equal(reconnectDelay(9), 15_000);
-  assert.equal(reconnectDelay(-3), 1000);
+test("a reload reads back until it meets a message already on the page", async () => {
+  const at = (n) => `2026-10-16T10:${String(n).padStart(2, "0")}:00Z`;
+  const pages = {
+    first: {
+      items: [message("m9", at(9)), message("m8", at(8))],
+      next_cursor: "b",
+    },
+    b: {
+      items: [message("m7", at(7)), message("m6", at(6))],
+      next_cursor: "c",
+    },
+    c: {
+      items: [message("m5", at(5)), message("m4", at(4))],
+      next_cursor: "d",
+    },
+  };
+  const asked = [];
+  const read = async (cursor) => {
+    asked.push(cursor ?? "first");
+    return pages[cursor ?? "first"] ?? null;
+  };
 
-  assert.equal(shouldReconnect(1006), true);
-  assert.equal(shouldReconnect(1000), false, "we closed it");
-  assert.equal(
-    shouldReconnect(1008),
-    false,
-    "inactive account or repeated rate limits",
+  const caughtUp = await messagesSince([message("m5", at(5))], read);
+  assert.deepEqual(asked, ["first", "b", "c"], "no hole, and no page past it");
+  assert.equal(caughtUp.items.length, 6);
+
+  // Sent while the connection was down: m9 is ours and on the page, but m6 to m8 are not.
+  // The thread passes only what reloads returned, so m9 must not end the search.
+  const source = readFileSync(
+    new URL("../components/messaging/conversation-thread.tsx", import.meta.url),
+    "utf8",
   );
+  assert.match(source, /messagesSince\(confirmed\.current/);
+  const afterSend = source.slice(source.indexOf("async function submit"));
+  assert.ok(
+    !afterSend.includes("confirmed.current"),
+    "sending never counts as confirmed",
+  );
+
+  asked.length = 0;
+  const opened = await messagesSince([], read);
+  assert.deepEqual(asked, ["first"], "a chat opens with one page");
+  assert.equal(opened.cursor, "b", "older messages start from there");
+
+  assert.equal(
+    await messagesSince([message("m0", at(0))], read),
+    null,
+    "a page that can't be read is a failure, not a shorter history",
+  );
+});
+
+test("opening and live reloads never lose what is on screen", () => {
+  const thread = readFileSync(
+    new URL("../components/messaging/conversation-thread.tsx", import.meta.url),
+    "utf8",
+  );
+  const list = readFileSync(
+    new URL("../lib/messaging/chats.ts", import.meta.url),
+    "utf8",
+  );
+  for (const source of [thread, list]) {
+    assert.match(source, /subscribeLive\(\{\s*chat:/);
+    assert.ok(!source.includes("refresh to see new messages"));
+  }
+  assert.ok(/\.\.\.chats,\s*failure:/.test(list), "no flash on reload");
 });

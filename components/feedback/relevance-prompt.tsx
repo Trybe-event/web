@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { Button, Card, Field, Textarea, useToast } from "@/components/ui";
@@ -42,6 +43,7 @@ export function RelevancePrompt() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const toast = useToast();
+  const pathname = usePathname();
   const id = useId();
 
   useEffect(() => {
@@ -71,7 +73,8 @@ export function RelevancePrompt() {
     };
   }, []);
 
-  if (!candidate) return null;
+  // Chats fill the screen, so the question waits for another page.
+  if (!candidate || /\/(inbox|messages)(\/|$)/.test(pathname)) return null;
 
   if (sent) {
     return (
