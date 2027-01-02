@@ -46,7 +46,6 @@ const {
   conversationTimeLabel,
   conversationTimestamp,
   orderedConversations,
-  refreshesInbox,
   unreadMessages,
 } = inboxModule();
 
@@ -97,33 +96,19 @@ test("equal timestamps keep a stable order and the API list is not mutated", () 
   assert.equal(byLatestMessage(sorted[0], sorted[1]) < 0, true);
 });
 
-test("a message notification refreshes the totals, other kinds do not", () => {
-  assert.equal(refreshesInbox({ kind: "message", read: false }), true);
-  // Negative cases: nothing to recount for an already-read message, and the
-  // connection/organizer categories belong to the notification badge.
-  assert.equal(refreshesInbox({ kind: "message", read: true }), false);
+test("the inbox count adds up the chats that can still be read", () => {
+  const withUnread = (id, unread, can_send = true) => ({
+    ...conversation(id),
+    unread,
+    can_send,
+  });
+  assert.equal(unreadMessages([]), 0);
+  assert.equal(unreadMessages([withUnread("a", 2), withUnread("b", 1)]), 3);
   assert.equal(
-    refreshesInbox({ kind: "connection_accepted", read: false }),
-    false,
+    unreadMessages([withUnread("a", 2), withUnread("ended", 5, false)]),
+    2,
+    "an ended chat can't be opened, so its count could never be cleared",
   );
-  assert.equal(
-    refreshesInbox({ kind: "connection_request", read: false }),
-    false,
-  );
-  assert.equal(
-    refreshesInbox({ kind: "organizer_update", read: false }),
-    false,
-  );
-});
-
-test("the message total is taken from /me/unread and never goes negative", () => {
-  assert.equal(unreadMessages({ messages: 3, notifications: 9 }), 3);
-  assert.equal(unreadMessages({ messages: 0, notifications: 9 }), 0);
-  // Negative cases: a missing or malformed total must not render as an error
-  // count or a negative badge.
-  assert.equal(unreadMessages(null), 0);
-  assert.equal(unreadMessages({ messages: -2, notifications: 0 }), 0);
-  assert.equal(unreadMessages({ messages: Number.NaN, notifications: 0 }), 0);
 });
 
 test("badge counts cap at 99+ and vanish at zero", () => {

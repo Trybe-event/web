@@ -602,18 +602,8 @@ export const apiMockHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // Mock mode has no socket; the thread polls /messages instead.
-  http.post("/api/ws/tickets", () =>
-    HttpResponse.json(
-      {
-        ticket: crypto.randomUUID(),
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
-      },
-      { status: 201 },
-    ),
-  ),
-
   // Blocking ends messaging with that person (web#19), so the composer locks.
+  http.get("/api/blocks", () => HttpResponse.json({ items: [] })),
   http.post("/api/blocks", async ({ request }) => {
     const body = (await request.json()) as { attendee_id?: string };
     conversations = conversations.map((conversation) =>

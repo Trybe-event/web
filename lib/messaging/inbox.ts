@@ -1,42 +1,24 @@
 // Pure rules for the inbox (web#18). JSX-free so node --test can enforce them.
 // The inbox only ever renders conversations the API returned — it never derives
-// one from a profile or request — and a live message notification only tells it
-// to refetch the counts, so the client never invents an unread total.
+// one from a profile or request — and a live "chat" event only tells it to
+// refetch, so the client never invents an unread total.
 
 import type { components } from "@/lib/api/schema";
 
 export type Conversation = components["schemas"]["Conversation"];
-export type UnreadTotals = { messages: number; notifications: number };
 
 /**
- * The message half of GET /me/unread. Notifications have their own badge, and
- * a missing or malformed total must never render as a negative count.
+ * Unread messages in the chats the viewer can still read: an ended connection's
+ * can't be opened, so counting them would leave a badge nobody can clear.
  */
-export function unreadMessages(
-  totals: UnreadTotals | null | undefined,
-): number {
-  const count = totals?.messages;
-  return typeof count === "number" && Number.isFinite(count)
-    ? Math.max(0, Math.trunc(count))
-    : 0;
+export function unreadMessages(items: readonly Conversation[]): number {
+  return items.reduce((sum, c) => sum + (c.can_send ? c.unread : 0), 0);
 }
 
 /** A badge number, or null when there is nothing to announce. */
 export function badgeCount(unread: number): string | null {
   if (unread <= 0) return null;
   return unread > 99 ? "99+" : String(unread);
-}
-
-/**
- * True when a streamed notification means the message totals may have changed.
- * Only an unread `message` notification moves them; a read one is history, and
- * connection or organizer notifications belong to the other badge.
- */
-export function refreshesInbox(notification: {
-  kind: components["schemas"]["Notification"]["kind"];
-  read: boolean;
-}): boolean {
-  return notification.kind === "message" && !notification.read;
 }
 
 /**

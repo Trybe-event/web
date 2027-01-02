@@ -1,8 +1,26 @@
 "use client";
 
-import { Ban, ChevronLeft, Flag, Send } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Ban,
+  ChevronLeft,
+  EllipsisVertical,
+  Flag,
+  SendHorizontal,
+} from "lucide-react";
+import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
+import { BlockDialog } from "@/components/safety/block-dialog";
+import {
+  ReportDialog,
+  type ReportTarget,
+} from "@/components/safety/report-dialog";
 import {
   Alert,
   Avatar,
@@ -10,15 +28,13 @@ import {
   ButtonLink,
   Dialog,
   EmptyState,
-  Field,
   Skeleton,
-  Textarea,
+  cn,
 } from "@/components/ui";
-import {
-  ReportDialog,
-  type ReportTarget,
-} from "@/components/safety/report-dialog";
-import { api, errorMessage, type Schemas } from "@/lib/api/client";
+import { api, errorMessage } from "@/lib/api/client";
+import { subscribeLive } from "@/lib/live-events";
+import { reloadChats, useChats } from "@/lib/messaging/chats";
+import { setDraft, useDraft } from "@/lib/messaging/drafts";
 import {
   MAX_MESSAGE_LENGTH,
   composerState,
@@ -26,26 +42,30 @@ import {
   isOwnMessage,
   mergeMessages,
   messageTimeLabel,
+  messagesSince,
   newestIncomingAt,
   olderPageCursor,
   shouldMarkRead,
+  type Conversation,
   type Message,
 } from "@/lib/messaging/thread";
-
-import { useConversationLive } from "./use-conversation-live";
+import { refresher } from "@/lib/refresher";
 
 const PAGE_SIZE = 25;
+// With a message arriving and being read all the time, this keeps one open chat under the
+// API's limit of 120 requests a minute.
+const GAP_MS = 2_000;
+// The stream reopens by itself every few minutes; only a longer gap is worth saying.
+const OFFLINE_AFTER_MS = 10_000;
 
-const LIVE_LABELS = {
-  connecting: "Connecting…",
-  retrying: "Reconnecting — messages will catch up.",
-  offline: "Live updates aren't available; refresh to see new messages.",
-  live: "",
-} as const;
+function watchVisibility(changed: () => void) {
+  document.addEventListener("visibilitychange", changed);
+  return () => document.removeEventListener("visibilitychange", changed);
+}
 
-// The thread renders only what the API returned. It never invents a participant
-// or a message, and a blocked or ended conversation keeps its history readable
-// while the composer says why it is off.
+// The thread renders only what the API returned, and reloads it when the live stream
+// says a chat changed. After a block or disconnect the API refuses the messages: what is
+// already on screen stays, and the message box says why it is off.
 export function ConversationThread({
   conversationId,
   backHref = "/attendee/inbox",
@@ -54,124 +74,143 @@ export function ConversationThread({
   // The inbox this thread was opened from: the general one or an event's.
   backHref?: string;
 }) {
-  const [conversation, setConversation] = useState<
-    Schemas["Conversation"] | null
-  >(null);
+  const { items: chats, loadedAt, failure: chatsFailure } = useChats();
+  const [openedAt] = useState(() => new Date());
+  const found = chats?.find((c) => c.id === conversationId);
+  // A block takes the chat out of the list, so keep the person already shown.
+  const [conversation, setConversation] = useState<Conversation>();
+  if (found && found !== conversation) setConversation(found);
+  // The API refused this chat's messages or a new one: it ended.
+  const [refused, setRefused] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [missing, setMissing] = useState(false);
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
-  const [blocking, setBlocking] = useState(false);
   const [reporting, setReporting] = useState<ReportTarget>();
-  const [body, setBody] = useState("");
+  // The other person is part of the key: on a shared browser each of the two keeps their own.
+  const draftKey = `${conversationId}:${conversation?.other.attendee_id ?? ""}`;
+  const body = useDraft(draftKey);
   const [sending, setSending] = useState(false);
-  const [sendFailure, setSendFailure] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const visible = useSyncExternalStore(
+    watchVisibility,
+    () => document.visibilityState === "visible",
+    () => false,
+  );
 
   const lastMarkedAt = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
+  // What earlier reloads returned, which a message sent from here is not part of.
+  const confirmed = useRef<Message[]>([]);
+  const retry = useRef<() => void>(undefined);
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const [inbox, page] = await Promise.all([
-        api.GET("/conversations"),
-        api.GET("/conversations/{conversationId}/messages", {
-          params: { path: { conversationId }, query: { limit: PAGE_SIZE } },
-        }),
-      ]);
-      if (!active) return;
-      const found =
-        inbox.data?.items.find((item) => item.id === conversationId) ?? null;
-      if (!found) {
-        setMissing(true);
-        setLoading(false);
-        return;
-      }
-      if (page.error || !page.data) {
-        setLoadFailure(
-          errorMessage(
-            page.error ?? inbox.error,
-            "We couldn't load this conversation.",
-          ),
+  const reload = useCallback(
+    async (signal: AbortSignal) => {
+      let status: number | undefined;
+      let error: unknown;
+      const newer = await messagesSince(confirmed.current, async (cursor) => {
+        const result = await api.GET(
+          "/conversations/{conversationId}/messages",
+          {
+            signal,
+            params: {
+              path: { conversationId },
+              query: { cursor, limit: PAGE_SIZE },
+            },
+          },
         );
-        setLoading(false);
-        return;
+        status = result.response.status;
+        error = result.error;
+        return result.data ?? null;
+      }).catch(() => null);
+      const ended = status === 403;
+      if (newer) {
+        if (confirmed.current.length === 0) setOlderCursor(newer.cursor);
+        confirmed.current = mergeMessages(confirmed.current, newer.items);
+        setMessages((current) => mergeMessages(current, newer.items));
       }
-      setConversation(found);
-      setMessages(mergeMessages([], page.data.items));
-      setOlderCursor(olderPageCursor(page.data));
-      setLoading(false);
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [conversationId]);
+      if (newer || ended) setRefused(ended);
+      setLoadFailure(
+        newer || ended
+          ? null
+          : errorMessage(
+              error,
+              "We couldn't load this chat. Check your connection and try again.",
+            ),
+      );
+      return Boolean(newer) || ended;
+    },
+    [conversationId],
+  );
 
-  // Receipts are per conversation in the contract: mark it read when an
-  // incoming message is newer than the last time we did, never for our own.
   useEffect(() => {
-    if (!conversation) return;
-    const otherAttendeeId = conversation.other.attendee_id;
-    if (!shouldMarkRead(messages, otherAttendeeId, lastMarkedAt.current))
-      return;
-    lastMarkedAt.current = newestIncomingAt(messages, otherAttendeeId);
-    void api
+    let late: ReturnType<typeof setTimeout>;
+    const { refresh, stop } = refresher(reload, GAP_MS);
+    retry.current = () => refresh(true);
+    const unsubscribe = subscribeLive({
+      chat: () => refresh(),
+      connected: (open) => {
+        clearTimeout(late);
+        if (open) {
+          setOffline(false);
+          refresh();
+        } else late = setTimeout(() => setOffline(true), OFFLINE_AFTER_MS);
+      },
+    });
+    refresh();
+    return () => {
+      clearTimeout(late);
+      stop();
+      unsubscribe();
+    };
+  }, [reload]);
+
+  // The shared list may be older than this chat, so ask once more before saying it's gone.
+  const listed = Boolean(found);
+  const stale = Boolean(loadedAt && loadedAt < openedAt);
+  useEffect(() => {
+    if (!listed && stale) reloadChats();
+  }, [listed, stale]);
+
+  // Reading is per conversation in the contract: mark it read when an incoming message is
+  // newer than the last time we did and someone is looking, never for our own.
+  const otherId = conversation?.other.attendee_id;
+  const canSend = Boolean(found?.can_send) && !refused;
+  useEffect(() => {
+    if (!otherId || !canSend || !visible) return;
+    if (!shouldMarkRead(messages, otherId, lastMarkedAt.current)) return;
+    lastMarkedAt.current = newestIncomingAt(messages, otherId);
+    api
       .POST("/conversations/{conversationId}/read", {
         params: { path: { conversationId } },
       })
-      .then(({ error }) => {
-        if (error) {
-          lastMarkedAt.current = null;
-          return;
-        }
-        // The inbox badge listens for this after web#18 merges.
-        window.dispatchEvent(new CustomEvent("trybe:inbox"));
+      .then(({ response }) => response.ok)
+      .catch(() => false)
+      .then((ok) => {
+        if (!ok) lastMarkedAt.current = null;
       });
-  }, [messages, conversation, conversationId]);
+  }, [messages, otherId, canSend, visible, conversationId]);
 
-  const handleMessages = useCallback((incoming: Message[]) => {
-    setMessages((held) => mergeMessages(held, incoming));
-  }, []);
-
-  const handleReconnect = useCallback(async () => {
-    const { data } = await api.GET("/conversations/{conversationId}/messages", {
-      params: { path: { conversationId }, query: { limit: PAGE_SIZE } },
-    });
-    if (data) setMessages((held) => mergeMessages(held, data.items));
-  }, [conversationId]);
-
-  // The API sends this when a block or disconnect ends the conversation; the
-  // history stays readable and the composer explains why it is locked.
-  const handleAccessEnded = useCallback(() => {
-    setConversation((current) =>
-      current ? { ...current, can_send: false } : current,
-    );
-  }, []);
-
-  const live = useConversationLive({
-    conversationId,
-    enabled: Boolean(conversation),
-    onMessages: handleMessages,
-    onReconnect: handleReconnect,
-    onAccessEnded: handleAccessEnded,
-  });
-
-  // Follow new messages only while the reader is already at the bottom, so
-  // catching up on history isn't yanked away.
+  // Keep the newest message in view while the reader is at the bottom, also when the
+  // phone keyboard or a longer draft makes the list shorter.
   const newestId = messages.at(-1)?.id;
+  const shown = Boolean(conversation);
   useEffect(() => {
     const list = listRef.current;
-    if (!list || !stickToBottom.current) return;
-    list.scrollTop = list.scrollHeight;
-  }, [newestId]);
+    if (!list) return;
+    const follow = () => {
+      if (stickToBottom.current) list.scrollTop = list.scrollHeight;
+    };
+    follow();
+    const resized = new ResizeObserver(follow);
+    resized.observe(list);
+    return () => resized.disconnect();
+  }, [newestId, shown]);
 
   async function loadOlder() {
     if (!olderCursor) return;
@@ -179,111 +218,99 @@ export function ConversationThread({
     const previousHeight = list?.scrollHeight ?? 0;
     const previousTop = list?.scrollTop ?? 0;
     setLoadingOlder(true);
-    const { data, error } = await api.GET(
-      "/conversations/{conversationId}/messages",
-      {
+    const result = await api
+      .GET("/conversations/{conversationId}/messages", {
         params: {
           path: { conversationId },
           query: { cursor: olderCursor, limit: PAGE_SIZE },
         },
-      },
-    );
+      })
+      .catch(() => undefined);
     setLoadingOlder(false);
-    if (error || !data) {
-      setSendFailure(errorMessage(error, "Earlier messages couldn't load."));
+    const page = result?.data;
+    if (!page) {
+      setFailure(
+        errorMessage(result?.error, "Earlier messages couldn't load."),
+      );
       return;
     }
-    setMessages((held) => mergeMessages(held, data.items));
-    setOlderCursor(olderPageCursor(data));
     stickToBottom.current = false;
+    setMessages((current) => mergeMessages(current, page.items));
+    setOlderCursor(olderPageCursor(page));
     requestAnimationFrame(() => {
       if (list)
         list.scrollTop = list.scrollHeight - previousHeight + previousTop;
     });
   }
 
-  const state = composerState({
-    canSend: conversation?.can_send ?? false,
-    blocked,
-    sending,
-    body,
-  });
+  const state = composerState({ canSend, blocked, sending, body });
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!conversation || !state.canSubmit) return;
+    if (!state.canSubmit) return;
     const text = body.trim();
+    setDraft(draftKey, () => "");
     setSending(true);
-    setSendFailure(null);
-    const { data, error } = await api.POST(
-      "/conversations/{conversationId}/messages",
-      {
+    setFailure(null);
+    stickToBottom.current = true;
+    const result = await api
+      .POST("/conversations/{conversationId}/messages", {
         params: { path: { conversationId } },
         body: { body: text },
-      },
-    );
+      })
+      .catch(() => undefined);
     setSending(false);
-    if (error || !data) {
-      if (error?.code === "blocked") setBlocked(true);
-      setSendFailure(
-        errorMessage(error, "Your message wasn't sent. Try again."),
+    const sent = result?.data;
+    if (sent) {
+      setMessages((current) => mergeMessages(current, [sent]));
+      return;
+    }
+    // Nothing typed is lost: the text goes back in front of anything written since.
+    setDraft(draftKey, (now) => (now ? `${text}\n${now}` : text));
+    if (result?.response.status === 403) setRefused(true);
+    else
+      setFailure(
+        errorMessage(result?.error, "Your message wasn't sent. Try again."),
       );
-      return;
-    }
-    setBody("");
-    setMessages((held) => mergeMessages(held, [data]));
-    setConversation((current) =>
-      current ? { ...current, last_message: data } : current,
-    );
-    stickToBottom.current = true;
-    composerRef.current?.focus();
-    window.dispatchEvent(new CustomEvent("trybe:inbox"));
   }
 
-  async function confirmBlock() {
-    if (!conversation) return;
-    setBlocking(true);
-    const { error } = await api.POST("/blocks", {
-      body: { attendee_id: conversation.other.attendee_id },
-    });
-    setBlocking(false);
-    if (error) {
-      setBlockOpen(false);
-      setSendFailure(errorMessage(error, "We couldn't block them. Try again."));
-      return;
-    }
-    setBlocked(true);
-    setBlockOpen(false);
-    setNotice("Blocked. This conversation is now read-only.");
-  }
-
-  if (loading) {
+  if (!conversation) {
     return (
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 py-6">
-        <Skeleton className="h-14" />
-        <Skeleton className="h-10 w-2/3" />
-        <Skeleton className="h-10 w-1/2 self-end" />
-        <Skeleton className="h-10 w-3/4" />
-        <Skeleton className="mt-8 h-16" />
-      </div>
-    );
-  }
-
-  if (missing || loadFailure || !conversation) {
-    return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-8">
-        {loadFailure ? (
-          <Alert>{loadFailure}</Alert>
-        ) : (
+      <div className="flex h-full flex-col gap-3 p-4">
+        {chats && !stale ? (
           <EmptyState
-            title="This conversation isn't available."
-            action={<ButtonLink href={backHref}>Back to inbox</ButtonLink>}
+            title="This chat isn't available."
+            action={<ButtonLink href={backHref}>Back to chats</ButtonLink>}
           >
             <p>
-              It may have been removed, or it belongs to someone else&apos;s
+              It may have ended, or it belongs to someone else&apos;s
               connections.
             </p>
           </EmptyState>
+        ) : chatsFailure ? (
+          <>
+            <Alert>{chatsFailure}</Alert>
+            <div className="flex gap-3">
+              <Button
+                onClick={() => {
+                  reloadChats();
+                  retry.current?.();
+                }}
+              >
+                Try again
+              </Button>
+              <ButtonLink variant="secondary" href={backHref}>
+                Back to chats
+              </ButtonLink>
+            </div>
+          </>
+        ) : (
+          <>
+            <Skeleton className="h-12" />
+            <Skeleton className="h-10 w-2/3" />
+            <Skeleton className="h-10 w-1/2 self-end" />
+            <Skeleton className="h-10 w-3/4" />
+          </>
         )}
       </div>
     );
@@ -291,180 +318,178 @@ export function ConversationThread({
 
   const other = conversation.other;
   const groups = groupMessagesByDay(messages);
-  const liveLabel = LIVE_LABELS[live.status];
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-8rem)] w-full max-w-2xl flex-col px-4 pt-4 pb-2 sm:h-[calc(100dvh-10rem)]">
-      <header className="flex shrink-0 items-start gap-3 border-b border-line pb-3">
-        <ButtonLink
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-2 lg:px-4">
+        <Link
           href={backHref}
-          variant="ghost"
-          size="sm"
-          aria-label="Back to inbox"
+          aria-label="Back to chats"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-line/60 lg:hidden"
         >
-          <ChevronLeft size={16} aria-hidden="true" />
-        </ButtonLink>
-        <Avatar name={other.full_name} src={other.photo_url} size={40} />
+          <ChevronLeft size={22} aria-hidden="true" />
+        </Link>
+        <span className="shrink-0">
+          <Avatar name={other.full_name} src={other.photo_url} size={40} />
+        </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold">{other.full_name}</h1>
-          {other.role && (
-            <p className="truncate text-sm text-muted">
-              {other.role}
-              {other.organization ? ` · ${other.organization}` : ""}
-            </p>
-          )}
-          {liveLabel && (
-            <p role="status" className="text-xs text-muted">
-              {liveLabel}
-            </p>
-          )}
+          <h1>
+            {/* Headings wrap in balance, which would undo truncate on the h1. */}
+            <span className="block truncate text-base font-bold">
+              {other.full_name}
+            </span>
+          </h1>
+          <p role="status" className="truncate text-xs text-muted">
+            {offline && !state.locked
+              ? "Reconnecting. New messages will catch up."
+              : [other.role, other.organization].filter(Boolean).join(" · ")}
+          </p>
         </div>
-        <div className="flex shrink-0 gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setBlockOpen(true)}
-            disabled={blocked}
-          >
-            <Ban size={14} aria-hidden="true" />
-            <span className="max-sm:sr-only">Block</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setReporting({
-                type: "profile",
-                id: other.attendee_id,
-                title: `Report ${other.full_name}?`,
-              })
-            }
-          >
-            <Flag size={14} aria-hidden="true" />
-            <span className="max-sm:sr-only">Report</span>
-          </Button>
-        </div>
+        <button
+          type="button"
+          aria-label="Chat options"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-line/60"
+        >
+          <EllipsisVertical size={20} aria-hidden="true" />
+        </button>
       </header>
-
-      {notice && (
-        <p role="status" className="mt-3 text-sm font-medium text-success">
-          {notice}
-        </p>
-      )}
 
       <div
         ref={listRef}
         role="log"
-        aria-live="polite"
-        aria-relevant="additions text"
-        aria-label={`Conversation with ${other.full_name}`}
+        aria-label={`Chat with ${other.full_name}`}
+        // Scrollable, so it has to be reachable by keyboard.
+        tabIndex={0}
         onScroll={(event) => {
           const list = event.currentTarget;
           stickToBottom.current =
             list.scrollHeight - list.scrollTop - list.clientHeight < 120;
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-paper px-3 py-3 lg:px-4"
       >
-        {olderCursor && (
-          <div className="pb-3 text-center">
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={loadingOlder}
-              onClick={() => void loadOlder()}
-            >
-              Load earlier messages
-            </Button>
-          </div>
-        )}
-
-        {messages.length === 0 ? (
-          <EmptyState title="No messages yet">
-            <p>
-              Say hello. You&apos;re connected, so this thread stays between the
-              two of you.
+        {/* Few messages sit at the bottom, next to the message box. */}
+        <div className="mt-auto">
+          {olderCursor && (
+            <div className="pb-3 text-center">
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={loadingOlder}
+                onClick={() => void loadOlder()}
+              >
+                Load earlier messages
+              </Button>
+            </div>
+          )}
+          {messages.length === 0 && !state.locked && (
+            <p className="py-6 text-center text-sm text-muted">
+              You&apos;re connected. Say hello to {other.full_name}.
             </p>
-          </EmptyState>
-        ) : (
-          groups.map((group) => (
+          )}
+          {groups.map((group) => (
             <section key={group.key} aria-label={group.label}>
-              <h2 className="py-2 text-center text-xs font-semibold tracking-wide text-muted uppercase">
+              <h2 className="py-3 text-center text-xs font-semibold text-muted">
                 {group.label}
               </h2>
-              <ol className="flex flex-col gap-2">
+              <ol className="flex flex-col gap-1.5">
                 {group.messages.map((message) => {
                   const mine = isOwnMessage(message, other.attendee_id);
                   return (
                     <li
                       key={message.id}
-                      className={
-                        mine ? "flex justify-end" : "flex justify-start"
-                      }
+                      className={cn(
+                        "group flex items-center",
+                        mine && "justify-end",
+                      )}
                     >
                       <div
-                        className={
+                        className={cn(
+                          "max-w-[80%] rounded-2xl px-3.5 py-2",
                           mine
-                            ? "max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2.5 text-paper"
-                            : "max-w-[85%] rounded-2xl rounded-bl-sm border border-line bg-surface px-4 py-2.5"
-                        }
+                            ? "rounded-br-sm bg-ink text-paper"
+                            : "rounded-bl-sm border border-line bg-surface",
+                        )}
                       >
                         <span className="sr-only">
                           {mine ? "You" : other.full_name}:{" "}
                         </span>
-                        <p className="text-sm break-words whitespace-pre-wrap">
+                        <p className="text-sm wrap-anywhere whitespace-pre-wrap">
                           {message.body}
                         </p>
                         <time
                           dateTime={message.created_at}
                           title={new Date(message.created_at).toLocaleString()}
-                          className="mt-1 block text-right text-[11px] text-muted"
+                          className={cn(
+                            "mt-0.5 block text-right text-[11px]",
+                            mine ? "text-paper/75" : "text-muted",
+                          )}
                         >
                           {messageTimeLabel(message.created_at)}
                         </time>
-                        {!mine && (
-                          <button
-                            type="button"
-                            aria-label="Report this message"
-                            className="-mb-2 -ml-3 inline-flex min-h-11 min-w-11 items-center justify-center text-muted hover:text-ink"
-                            onClick={() =>
-                              setReporting({
-                                type: "message",
-                                id: message.id,
-                                title: "Report this message?",
-                              })
-                            }
-                          >
-                            <Flag size={13} aria-hidden="true" />
-                          </button>
-                        )}
                       </div>
+                      {!mine && (
+                        <button
+                          type="button"
+                          aria-label="Report this message"
+                          className="inline-flex size-11 shrink-0 items-center justify-center text-muted hover:text-ink focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                          onClick={() =>
+                            setReporting({
+                              type: "message",
+                              id: message.id,
+                              title: "Report this message?",
+                            })
+                          }
+                        >
+                          <Flag size={13} aria-hidden="true" />
+                        </button>
+                      )}
                     </li>
                   );
                 })}
               </ol>
             </section>
-          ))
-        )}
+          ))}
+        </div>
       </div>
 
-      <form
-        onSubmit={submit}
-        className="shrink-0 border-t border-line bg-paper pt-3 pb-[env(safe-area-inset-bottom)]"
-      >
-        {sendFailure && (
+      <div className="shrink-0 border-t border-line px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:px-4">
+        {(failure || loadFailure) && (
           <div className="mb-2">
-            <Alert>{sendFailure}</Alert>
+            <Alert>{failure || loadFailure}</Alert>
           </div>
         )}
-        <Field label="Message" error={state.reason ?? undefined}>
-          {(fieldProps) => (
-            <Textarea
-              {...fieldProps}
-              ref={composerRef}
-              rows={2}
+        {state.reason && (
+          <p
+            id="composer-reason"
+            role="status"
+            className="py-2 text-center text-sm text-muted"
+          >
+            {state.reason}
+            {!state.locked && ` (${state.length} / ${MAX_MESSAGE_LENGTH})`}
+          </p>
+        )}
+        {state.locked && body && (
+          <p className="pb-2 text-center text-sm wrap-anywhere whitespace-pre-wrap">
+            <span className="text-muted">Not sent: </span>
+            {body}
+          </p>
+        )}
+        {!state.locked && (
+          <form onSubmit={submit} className="flex items-end gap-2">
+            <textarea
+              rows={1}
+              aria-label={`Message ${other.full_name}`}
+              aria-describedby={state.reason ? "composer-reason" : undefined}
+              aria-invalid={state.reason ? true : undefined}
+              placeholder="Message"
+              enterKeyHint="send"
               value={body}
-              disabled={state.locked || sending}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => {
+                const text = event.target.value;
+                setDraft(draftKey, () => text);
+              }}
               onKeyDown={(event) => {
                 if (
                   event.key === "Enter" &&
@@ -475,51 +500,71 @@ export function ConversationThread({
                   event.currentTarget.form?.requestSubmit();
                 }
               }}
-              placeholder={
-                state.locked ? "Messaging is off" : "Write a message…"
-              }
-              className="min-h-11 resize-none"
+              className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-line bg-paper px-4 py-2.5 text-base text-ink placeholder:text-muted"
             />
-          )}
-        </Field>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-xs text-muted">
-            {state.length > MAX_MESSAGE_LENGTH
-              ? `${state.length} / ${MAX_MESSAGE_LENGTH}`
-              : "Enter to send · Shift+Enter for a new line"}
-          </p>
-          <Button
-            type="submit"
-            size="sm"
-            loading={sending}
-            disabled={!state.canSubmit}
-          >
-            <Send size={14} aria-hidden="true" /> Send
-          </Button>
-        </div>
-      </form>
+            <button
+              type="submit"
+              aria-label="Send"
+              aria-busy={sending || undefined}
+              aria-disabled={!state.canSubmit}
+              // Keeps the phone keyboard open after a tap.
+              onPointerDown={(event) => event.preventDefault()}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-lime text-lime-ink aria-disabled:opacity-50"
+            >
+              <SendHorizontal size={18} aria-hidden="true" />
+            </button>
+          </form>
+        )}
+      </div>
 
       <Dialog
-        open={blockOpen}
-        onClose={() => setBlockOpen(false)}
-        title={`Block ${other.full_name}?`}
-        description="They won't be able to message you, and this conversation becomes read-only. You can unblock them later."
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={other.full_name}
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setBlockOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              loading={blocking}
-              onClick={() => void confirmBlock()}
-            >
-              Block
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => setMenuOpen(false)}>
+            Close
+          </Button>
         }
+      >
+        <div className="flex flex-col gap-2">
+          {!blocked && (
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              onClick={() => {
+                setMenuOpen(false);
+                setBlockOpen(true);
+              }}
+            >
+              <Ban size={16} aria-hidden="true" /> Block
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            className="min-h-11"
+            onClick={() => {
+              setMenuOpen(false);
+              setReporting({
+                type: "profile",
+                id: other.attendee_id,
+                title: `Report ${other.full_name}?`,
+              });
+            }}
+          >
+            <Flag size={16} aria-hidden="true" /> Report
+          </Button>
+        </div>
+      </Dialog>
+      <BlockDialog
+        person={
+          blockOpen
+            ? { id: other.attendee_id, name: other.full_name }
+            : undefined
+        }
+        onClose={() => setBlockOpen(false)}
+        onBlocked={() => setBlocked(true)}
       />
-
       <ReportDialog
         target={reporting}
         onClose={() => setReporting(undefined)}

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { VisitTracker } from "@/components/activity/visit-tracker";
 import { RelevancePrompt } from "@/components/feedback/relevance-prompt";
+import { MessageAlert } from "@/components/messaging/message-alert";
 import { OrganizerWorkspaceShell } from "@/components/organizer/workspace-shell";
 import { AttendeeWorkspaceShell } from "@/components/attendee/workspace-shell";
 import { type AccountType, workspacePath } from "@/lib/account";
@@ -61,6 +62,7 @@ export function WorkspaceShell({
     >
       <RelevancePrompt />
       <VisitTracker />
+      <MessageAlert />
       {children}
     </AttendeeWorkspaceShell>
   );

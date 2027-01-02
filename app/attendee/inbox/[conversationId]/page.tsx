@@ -20,5 +20,7 @@ export default async function ConversationPage({
 }) {
   const { conversationId } = await params;
   if (!CONVERSATION_ID.test(conversationId)) notFound();
-  return <ConversationThread conversationId={conversationId} />;
+  return (
+    <ConversationThread key={conversationId} conversationId={conversationId} />
+  );
 }

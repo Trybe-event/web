@@ -51,9 +51,9 @@ test("live updates come from one shared push stream, never a timer", () => {
   for (const path of [
     "components/notifications/notification-bell.tsx",
     "components/notifications/use-notification-stream.ts",
-    "components/messaging/inbox-badge.tsx",
-    "components/messaging/use-inbox-live.ts",
-    "components/messaging/use-conversation-live.ts",
+    "components/messaging/conversation-thread.tsx",
+    "components/messaging/message-alert.tsx",
+    "lib/messaging/chats.ts",
     "components/organizer/event-report.tsx",
     "lib/visible-stream.ts",
   ]) {
@@ -66,8 +66,9 @@ test("live updates come from one shared push stream, never a timer", () => {
   for (const path of [
     "components/notifications/notification-bell.tsx",
     "components/notifications/use-notification-stream.ts",
-    "components/messaging/inbox-badge.tsx",
-    "components/messaging/use-inbox-live.ts",
+    "components/messaging/conversation-thread.tsx",
+    "components/messaging/message-alert.tsx",
+    "lib/messaging/chats.ts",
   ])
     assert.match(
       read(path),

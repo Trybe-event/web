@@ -24,6 +24,7 @@ export default async function EventConversationPage({
   if (workspace.kind !== "member") return null;
   return (
     <ConversationThread
+      key={conversationId}
       conversationId={conversationId}
       backHref={scopedPaths({ eventId: workspace.event.id, slug }).inbox}
     />

@@ -16,7 +16,7 @@ export default async function AttendeeUpdatesPage() {
 
   return (
     <WorkspaceShell type="attendee" attendeeAccount={access.account}>
-      <h1 className="mb-4 font-display text-2xl font-bold">
+      <h1 className="mt-6 mb-4 font-display text-2xl font-bold">
         Updates from Trybe
       </h1>
       <UpdateList updates={await loadUpdates()} />

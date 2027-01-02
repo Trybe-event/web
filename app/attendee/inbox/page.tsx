@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 
-import { InboxList } from "./inbox-list";
+import { ChooseChat } from "@/components/messaging/chat-shell";
 
-export const metadata: Metadata = { title: "Inbox" };
+export const metadata: Metadata = { title: "Chats" };
 
-// The list is a client concern: it reads GET /conversations and GET /me/unread
-// through the same-origin /api proxy and keeps the counts live from the
-// notification stream. The layout guards the page.
+// The layout guards the page and shows the list of chats.
 export default function InboxPage() {
-  return <InboxList />;
+  return <ChooseChat />;
 }

@@ -7,9 +7,12 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
 import { subscribeLive } from "@/lib/live-events";
 import { bellLabel, type Workspace } from "@/lib/notifications/links";
+import { refresher } from "@/lib/refresher";
 
 import { NotificationCenter } from "./notification-center";
 import { NOTIFICATIONS_EVENT } from "./use-notification-stream";
+
+const GAP_MS = 3_000;
 
 /**
  * The header bell with the unread count. The count is fetched once, then again only
@@ -28,28 +31,30 @@ export function NotificationBell({
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      try {
-        const { data } = await api.GET("/notifications", {
-          params: { query: { limit: 1 } },
-        });
-        if (active && data) setUnread(data.unread);
-      } catch {
-        // Keep the last count; the next event or reconnect corrects it.
-      }
-    };
+    // A failed load keeps the last count.
+    const { refresh, stop } = refresher(async (signal) => {
+      const { data } = await api.GET("/notifications", {
+        signal,
+        params: { query: { limit: 1 } },
+      });
+      if (active && data) setUnread(data.unread);
+      return Boolean(data);
+    }, GAP_MS);
     const fromPanel = (event: Event) => {
       const detail = (event as CustomEvent<{ unread: number }>).detail;
       if (detail && typeof detail.unread === "number") setUnread(detail.unread);
     };
     window.addEventListener(NOTIFICATIONS_EVENT, fromPanel);
-    void refresh();
+    refresh();
     const unsubscribe = subscribeLive({
-      message: () => void refresh(),
-      resync: () => void refresh(),
+      message: () => refresh(),
+      // Reading a chat also reads its notification.
+      chat: () => refresh(),
+      resync: () => refresh(),
     });
     return () => {
       active = false;
+      stop();
       window.removeEventListener(NOTIFICATIONS_EVENT, fromPanel);
       unsubscribe();
     };

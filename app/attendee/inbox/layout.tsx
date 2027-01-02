@@ -1,5 +1,6 @@
-import { UnavailableNotice } from "@/components/auth/workspace";
-import { AttendeeNetworkFrame } from "@/components/attendee/network-frame";
+import { NetworkNavigation } from "@/components/attendee/network-navigation";
+import { UnavailableNotice, WorkspaceShell } from "@/components/auth/workspace";
+import { ChatShell } from "@/components/messaging/chat-shell";
 import { requireAccount } from "@/lib/session";
 
 // The guard runs here, before the shell renders, so signed-out visitors are
@@ -12,16 +13,18 @@ export default async function InboxLayout({
 }) {
   const access = await requireAccount("attendee");
   return (
-    <AttendeeNetworkFrame
-      accountName={
-        "unavailable" in access ? undefined : access.account.full_name
-      }
+    <WorkspaceShell
+      type="attendee"
+      attendeeAccount={"unavailable" in access ? undefined : access.account}
     >
       {"unavailable" in access ? (
         <UnavailableNotice href="/attendee/inbox" />
       ) : (
-        children
+        <div className="attendee-network-page pt-4">
+          <NetworkNavigation />
+          <ChatShell>{children}</ChatShell>
+        </div>
       )}
-    </AttendeeNetworkFrame>
+    </WorkspaceShell>
   );
 }
