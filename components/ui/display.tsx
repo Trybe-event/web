@@ -102,7 +102,8 @@ export function Avatar({
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
     .join("");
-  const style = { width: size, height: size };
+  const side = `calc(${size} * var(--space-px))`;
+  const style = { width: side, height: side };
   if (src) {
     // Signed storage URLs change per request, so next/image caching doesn't apply.
     return (
@@ -111,7 +112,7 @@ export function Avatar({
         src={src}
         alt=""
         style={style}
-        className="rounded-full object-cover"
+        className="shrink-0 rounded-full object-cover"
       />
     );
   }
@@ -119,7 +120,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       style={style}
-      className="inline-flex items-center justify-center rounded-full bg-lime font-display text-sm font-bold text-lime-ink"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-lime font-display text-sm font-bold text-lime-ink"
     >
       {initials || "?"}
     </span>

@@ -173,7 +173,8 @@ function Panel({ event }: { event: ShareEvent }) {
           width={previewSize}
           height={previewSize}
           aria-label={`QR code that opens the registration page for ${event.name}`}
-          className="mt-4 h-auto w-full rounded-lg border border-line"
+          // The QR library sets its own size on the canvas, wider than a small phone.
+          className="mt-4 h-auto! w-full! rounded-lg border border-line"
         />
         {drawError && <Alert tone="danger">{drawError}</Alert>}
       </div>

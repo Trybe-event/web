@@ -145,7 +145,7 @@ export function AttendeeActivity({
                           : "No connections from this event."}
                     </p>
                     {open && (e.saved_sessions > 0 || e.connections > 0) && (
-                      <p className="mt-1 flex flex-wrap gap-x-4 text-sm">
+                      <p className="flex flex-wrap gap-x-4 text-sm *:py-[5px]">
                         {e.saved_sessions > 0 && (
                           <Link href={`${base}/agenda`}>Your agenda</Link>
                         )}

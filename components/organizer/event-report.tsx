@@ -126,7 +126,7 @@ export function EventReport({
               </span>
               {r.status === "ready" && (
                 <a
-                  className="font-semibold underline underline-offset-4"
+                  className="py-[5px] font-semibold underline underline-offset-4"
                   href={`/api/organizer/reports/${encodeURIComponent(r.id)}/pdf`}
                   download
                 >

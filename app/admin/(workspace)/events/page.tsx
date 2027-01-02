@@ -83,7 +83,7 @@ export default async function AdminEventsPage({
                 href={`/admin/events/${event.id}`}
                 className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-3 hover:bg-line/30"
               >
-                <span className="min-w-0 flex-1 basis-40 break-words">
+                <span className="min-w-0 flex-1 basis-full break-words sm:basis-40">
                   <span className="font-semibold">{event.name}</span>
                   <span className="block text-sm text-muted">
                     {event.organization} · <Day at={event.starts_at} /> ·{" "}

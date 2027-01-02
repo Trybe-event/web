@@ -566,7 +566,9 @@ function RequestCard({
           <p className="truncate font-semibold">{profile.full_name}</p>
           {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           {request.message && (
-            <p className="mt-1 text-sm text-muted">{request.message}</p>
+            <p className="mt-1 text-sm break-words text-muted">
+              {request.message}
+            </p>
           )}
           {asked && (
             <time
