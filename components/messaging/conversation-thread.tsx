@@ -109,37 +109,44 @@ export function ConversationThread({
   const confirmed = useRef<Message[]>([]);
   const retry = useRef<() => void>(undefined);
 
-  const reload = useCallback(async () => {
-    let status: number | undefined;
-    let error: unknown;
-    const newer = await messagesSince(confirmed.current, async (cursor) => {
-      const result = await api.GET("/conversations/{conversationId}/messages", {
-        params: {
-          path: { conversationId },
-          query: { cursor, limit: PAGE_SIZE },
-        },
-      });
-      status = result.response.status;
-      error = result.error;
-      return result.data ?? null;
-    }).catch(() => null);
-    const ended = status === 403;
-    if (newer) {
-      if (confirmed.current.length === 0) setOlderCursor(newer.cursor);
-      confirmed.current = mergeMessages(confirmed.current, newer.items);
-      setMessages((current) => mergeMessages(current, newer.items));
-    }
-    if (newer || ended) setRefused(ended);
-    setLoadFailure(
-      newer || ended
-        ? null
-        : errorMessage(
-            error,
-            "We couldn't load this chat. Check your connection and try again.",
-          ),
-    );
-    return Boolean(newer) || ended;
-  }, [conversationId]);
+  const reload = useCallback(
+    async (signal: AbortSignal) => {
+      let status: number | undefined;
+      let error: unknown;
+      const newer = await messagesSince(confirmed.current, async (cursor) => {
+        const result = await api.GET(
+          "/conversations/{conversationId}/messages",
+          {
+            signal,
+            params: {
+              path: { conversationId },
+              query: { cursor, limit: PAGE_SIZE },
+            },
+          },
+        );
+        status = result.response.status;
+        error = result.error;
+        return result.data ?? null;
+      }).catch(() => null);
+      const ended = status === 403;
+      if (newer) {
+        if (confirmed.current.length === 0) setOlderCursor(newer.cursor);
+        confirmed.current = mergeMessages(confirmed.current, newer.items);
+        setMessages((current) => mergeMessages(current, newer.items));
+      }
+      if (newer || ended) setRefused(ended);
+      setLoadFailure(
+        newer || ended
+          ? null
+          : errorMessage(
+              error,
+              "We couldn't load this chat. Check your connection and try again.",
+            ),
+      );
+      return Boolean(newer) || ended;
+    },
+    [conversationId],
+  );
 
   useEffect(() => {
     let late: ReturnType<typeof setTimeout>;

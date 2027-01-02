@@ -15,6 +15,7 @@ const GAP_MS = 5_000;
 export type Chats = {
   // Undefined until the first answer. A failed reload keeps the last confirmed list.
   items?: Conversation[];
+  // When the list was asked for, so nothing newer than this is missing from it by mistake.
   loadedAt?: Date;
   failure: string | null;
 };
@@ -27,15 +28,18 @@ const watchers = new Set<() => void>();
 
 function open() {
   let live = true;
-  const { refresh, stop } = refresher(async () => {
-    const result = await api.GET("/conversations").catch(() => undefined);
+  const { refresh, stop } = refresher(async (signal) => {
+    const askedAt = new Date();
+    const result = await api
+      .GET("/conversations", { signal })
+      .catch(() => undefined);
     if (!live) return true;
     const ok = Boolean(result?.response.ok && result.data);
     chats =
       ok && result?.data
         ? {
             items: orderedConversations(result.data.items),
-            loadedAt: new Date(),
+            loadedAt: askedAt,
             failure: null,
           }
         : {

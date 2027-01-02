@@ -4,6 +4,8 @@
 // except that a failed load is tried again RETRIES times.
 
 export const RETRIES = 3;
+// A request that never answers would hold back every later event.
+const TIMEOUT_MS = 15_000;
 
 type Clock = {
   now: () => number;
@@ -18,8 +20,8 @@ const browser: Clock = {
 };
 
 export function refresher(
-  // Resolves to false when the load failed.
-  load: () => Promise<boolean>,
+  // Resolves to false when the load failed. The signal ends a request that hangs.
+  load: (signal: AbortSignal) => Promise<boolean>,
   gapMs: number,
   clock: Clock = browser,
 ) {
@@ -40,7 +42,7 @@ export function refresher(
   async function run() {
     started = clock.now();
     loading = true;
-    const ok = await load().catch(() => false);
+    const ok = await load(AbortSignal.timeout(TIMEOUT_MS)).catch(() => false);
     loading = false;
     if (stopped) return;
     failures = ok ? 0 : failures + 1;

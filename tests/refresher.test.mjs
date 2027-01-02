@@ -59,7 +59,15 @@ function fakeClock() {
   };
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const { refresher, RETRIES } = load("../lib/refresher.ts");
+const { refresher, RETRIES } = load(
+  "../lib/refresher.ts",
+  {},
+  {
+    AbortSignal: {
+      timeout: (ms) => ({ ms }),
+    },
+  },
+);
 
 test("the first event loads at once and a burst shares one more load", async () => {
   const clock = fakeClock();
@@ -74,6 +82,29 @@ test("the first event loads at once and a burst shares one more load", async () 
   assert.equal(loads, 2);
   await clock.advance(60_000);
   assert.equal(loads, 2, "nothing loads without an event");
+});
+
+test("every load can time out, so a hung request can't stop live updates", () => {
+  let signal;
+  refresher(
+    (given) => {
+      signal = given;
+      return new Promise(() => {});
+    },
+    2000,
+    fakeClock(),
+  ).refresh();
+  assert.ok(signal.ms > 0 && signal.ms <= 30_000);
+  for (const path of [
+    "../lib/messaging/chats.ts",
+    "../components/messaging/conversation-thread.tsx",
+    "../components/notifications/notification-bell.tsx",
+  ])
+    assert.match(
+      readFileSync(new URL(path, import.meta.url), "utf8"),
+      /api\s*\.GET\([^)]*\bsignal\b/,
+      `${path} passes the signal on`,
+    );
 });
 
 test("loads never overlap, and an event during one is not lost", async () => {

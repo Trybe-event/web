@@ -32,8 +32,9 @@ export function NotificationBell({
   useEffect(() => {
     let active = true;
     // A failed load keeps the last count.
-    const { refresh, stop } = refresher(async () => {
+    const { refresh, stop } = refresher(async (signal) => {
       const { data } = await api.GET("/notifications", {
+        signal,
         params: { query: { limit: 1 } },
       });
       if (active && data) setUnread(data.unread);
