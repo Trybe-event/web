@@ -22,7 +22,7 @@ export function EventRegistration({ slug }: { slug: string }) {
         {mode === "sign-up" ? "Have an account? " : "New to Trybe? "}
         <button
           type="button"
-          className="font-semibold text-ink underline underline-offset-4"
+          className="py-[5px] font-semibold text-ink underline underline-offset-4"
           onClick={() => setMode(mode === "sign-up" ? "sign-in" : "sign-up")}
         >
           {mode === "sign-up" ? "Sign in" : "Create an account"}

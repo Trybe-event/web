@@ -121,7 +121,7 @@ export function MemberProgram({ eventId, slug, program, timezone }: Props) {
         )}
         <Link
           href={`/events/${encodeURIComponent(slug)}/agenda`}
-          className="text-sm font-semibold underline"
+          className="py-[5px] text-sm font-semibold underline"
         >
           My agenda{saved ? ` (${saved.size})` : ""}
         </Link>

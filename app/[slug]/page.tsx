@@ -223,7 +223,7 @@ export default async function EventLanding({
                     {(event.organizer_support_email ||
                       event.organizer_support_phone ||
                       event.organizer_website) && (
-                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                      <span className="flex flex-wrap gap-x-3 text-sm *:py-[5px]">
                         {event.organizer_support_email && (
                           <a
                             className="underline"

@@ -70,7 +70,7 @@ export function AccountActions() {
       <header className="attendee-page-heading">
         <Link
           href="/attendee/profile"
-          className="inline-flex items-center gap-1 text-sm text-muted"
+          className="inline-flex items-center gap-1 py-[5px] text-sm text-muted"
         >
           <ChevronLeft size={16} aria-hidden="true" />
           Profile
@@ -99,7 +99,7 @@ export function AccountActions() {
       <div className="border-t border-line pt-4">
         <button
           type="button"
-          className="text-sm text-danger"
+          className="py-[5px] text-sm text-danger"
           disabled={isDeleting}
           onClick={start}
         >

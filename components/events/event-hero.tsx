@@ -38,12 +38,14 @@ export function EventHero({
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-gradient-to-br from-black/50 via-black/25 to-black/40"
       />
-      <div className="grid min-h-72 grid-cols-[1fr_1.12fr] items-center gap-4 p-5 sm:min-h-96 sm:gap-7 sm:p-8">
+      <div
+        className={`grid items-center gap-4 p-5 sm:min-h-96 sm:gap-7 sm:p-8 ${image ? "min-h-72 grid-cols-[1fr_1.12fr]" : ""}`}
+      >
         <div className="flex h-full min-w-0 flex-col items-start justify-center py-2">
           <p className="mb-4 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium leading-relaxed sm:text-sm">
             {date}
           </p>
-          <h2 className="font-display text-[1.1rem] font-bold leading-tight tracking-tight sm:text-[1.65rem]">
+          <h2 className="font-display text-xl font-bold leading-tight tracking-tight sm:text-4xl">
             {name}
           </h2>
           <p className="mt-4 text-sm leading-snug text-white/85 sm:text-base">

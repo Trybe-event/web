@@ -25,7 +25,7 @@ export function PolicyPage({
           </Link>
           <nav
             aria-label="Legal pages"
-            className="flex items-center gap-4 text-sm font-medium"
+            className="flex items-center gap-4 text-sm font-medium *:py-[5px]"
           >
             <Link
               href="/terms"

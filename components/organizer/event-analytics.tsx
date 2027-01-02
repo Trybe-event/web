@@ -362,7 +362,7 @@ export function EventAnalyticsView({
             ],
           ].map(([label, value]) => (
             <div key={label as string} className="border-b border-line pb-2">
-              <dt className="text-muted">{label}</dt>
+              <dt className="break-words text-muted">{label}</dt>
               <dd className="text-lg font-semibold tabular-nums">
                 {n(value as number)}
               </dd>
