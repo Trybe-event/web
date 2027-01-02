@@ -35,6 +35,14 @@ export function byLatestMessage(a: Conversation, b: Conversation): number {
   return a.id.localeCompare(b.id);
 }
 
+/**
+ * The chats the list shows. A connection isn't one until either person writes. An ended chat
+ * stays; the API no longer sends its messages, and leaves out the ones that had none.
+ */
+export function startedChats(items: readonly Conversation[]): Conversation[] {
+  return items.filter((c) => c.last_message || !c.can_send);
+}
+
 /** Sorted copy; the API list is left untouched. */
 export function orderedConversations(
   items: readonly Conversation[],

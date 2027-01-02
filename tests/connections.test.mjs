@@ -308,6 +308,18 @@ test("tabs carry their own ids and counts", () => {
   }
 });
 
+test("an empty list of people offers a way to meet some", () => {
+  const source = readFileSync(
+    new URL(
+      "../app/attendee/connections/connections-tabs.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.equal(source.match(/<EmptyState/g).length, 1);
+  assert.match(source, /href=\{people\.href\}/);
+});
+
 test("both dates read as labels, and an unparseable one as nothing", () => {
   assert.match(connectedLabel("2026-10-14T11:00:00Z"), /^Connected /);
   assert.match(requestedLabel("2026-10-14T11:00:00Z"), /^Asked /);

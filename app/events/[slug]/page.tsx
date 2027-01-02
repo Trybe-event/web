@@ -45,8 +45,14 @@ export default async function EventWorkspace({
           </ButtonLink>
         </Alert>
       ) : !matches.length ? (
-        <EmptyState title="No matches yet">
-          Update your skills, interests and goals to help people find you.
+        <EmptyState
+          title="No matches yet"
+          action={
+            <ButtonLink href="/attendee/profile/edit">Edit profile</ButtonLink>
+          }
+        >
+          Add your skills, interests and goals so we can match you with people
+          here.
         </EmptyState>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">

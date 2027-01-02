@@ -47,8 +47,8 @@ export function ChatShell({
 // What the wide screen shows beside the list before a chat is opened.
 export function ChooseChat() {
   return (
-    <p className="grid h-full place-items-center p-6 text-sm text-muted">
-      Choose a chat to start messaging.
+    <p className="grid h-full place-items-center p-6 text-center text-sm text-muted">
+      Choose a chat, or message one of your connections to start one.
     </p>
   );
 }

@@ -24,12 +24,11 @@ import {
   badgeCount,
   conversationTimeLabel,
   conversationTimestamp,
+  startedChats,
 } from "@/lib/messaging/inbox";
 
-// The inbox lists exactly what GET /conversations returns: the API only creates
-// a conversation for an accepted connection, so nothing is derived here from a
-// profile, a request or a connection list. `can_send` is false once the
-// connection ends, and the row says so.
+// The chats someone has written in, from GET /conversations. A connection nobody has written to
+// yet stays in Connections. `can_send` is false once the connection ends, and the row says so.
 export function InboxList({
   scope,
   openId,
@@ -60,12 +59,13 @@ export function InboxList({
     return () => abort.abort();
   }, [eventId, items]);
 
+  const started = items && startedChats(items);
   const conversations =
     eventId && slug
-      ? items &&
+      ? started &&
         connections &&
-        conversationsAt(items, connections, { eventId, slug })
-      : items;
+        conversationsAt(started, connections, { eventId, slug })
+      : started;
   const failure =
     chatsFailure ??
     (connectionsFailed
@@ -95,7 +95,7 @@ export function InboxList({
       ) : conversations.length === 0 ? (
         <div className="px-3 pb-4 lg:px-4">
           <EmptyState
-            title="No messages yet"
+            title="No chats yet"
             action={
               <ButtonLink href={paths.connections}>
                 Message a connection
@@ -103,8 +103,8 @@ export function InboxList({
             }
           >
             <p>
-              When someone accepts your connection request, you can message them
-              from your connections. Your chats appear here.
+              Message one of your connections to start a chat. If they write
+              first, it shows up here too.
             </p>
           </EmptyState>
         </div>
@@ -184,9 +184,7 @@ function ConversationRow({
           >
             {!conversation.can_send
               ? "Connection ended"
-              : last
-                ? `${mine ? "You: " : ""}${last.body}`
-                : "No messages yet"}
+              : `${mine ? "You: " : ""}${last?.body}`}
           </span>
           {unread > 0 && <Badge tone="accent">{badgeCount(unread)}</Badge>}
         </span>

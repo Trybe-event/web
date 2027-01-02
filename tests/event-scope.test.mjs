@@ -30,6 +30,8 @@ test("inside an event every screen stays in the event frame", () => {
   assert.equal(paths.inbox, "/events/devfest/messages");
   assert.equal(paths.conversation("c 1"), "/events/devfest/messages/c%201");
   assert.equal(paths.profile, "/events/devfest/profile");
+  assert.equal(paths.people.href, "/events/devfest/attendees");
+  assert.equal(scopedPaths().people.href, "/attendee");
   assert.equal(scopedPaths().inbox, "/attendee/inbox");
   assert.equal(scopedPaths().conversation("c1"), "/attendee/inbox/c1");
 });

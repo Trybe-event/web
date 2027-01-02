@@ -1948,6 +1948,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversations/{conversationId}/messages/{messageId}/link-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["ConversationId"];
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        /** The picture of a message's link; Trybe's own small copy */
+        get: operations["getLinkImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations/{conversationId}/read": {
         parameters: {
             query?: never;
@@ -3097,6 +3117,19 @@ export interface components {
                 attendee_id: string;
                 emoji: string;
             }[];
+            /** @description The page behind the message's first link. It appears shortly after sending and is missing when the page gave nothing to show */
+            link?: {
+                url: string;
+                title: string;
+                description?: string;
+                /** @description The size of the picture, which getLinkImage returns */
+                image?: {
+                    width: number;
+                    height: number;
+                };
+            };
+            /** @description True for up to 30 seconds while the page behind the link is read. A chat event follows when it ends, with or without a link */
+            link_loading?: boolean;
         };
         /** @enum {string} */
         ReactionEmoji: "👍" | "❤️" | "😂" | "😮" | "😢" | "🙏" | "👏" | "🔥" | "🎉" | "💯" | "🙌" | "💪" | "🤝" | "👋" | "👌" | "✅" | "👀" | "🤔" | "😊" | "😍" | "😎" | "🤣" | "😅" | "🥳" | "😭" | "😡" | "👎" | "💡" | "🚀" | "☕";
@@ -6414,6 +6447,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getLinkImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["ConversationId"];
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

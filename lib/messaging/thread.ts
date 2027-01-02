@@ -14,6 +14,65 @@ export type MessagePage = {
 
 export const MAX_MESSAGE_LENGTH = 4000;
 
+/**
+ * A message split into plain text and web links. Punctuation that ends a sentence stays
+ * text, and so does a closing bracket the link didn't open. `carded` is the link a card
+ * already shows: it is left out where the text begins or ends with it.
+ */
+export function withLinks(
+  body: string,
+  carded?: string,
+): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let from = 0;
+  for (const found of body.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"]+/gi)) {
+    let text = found[0];
+    for (let before = ""; before !== text;) {
+      before = text;
+      text = text.replace(/[.,!?:;'*_~’”…]+$/, "");
+      for (const [open, close] of [
+        ["(", ")"],
+        ["[", "]"],
+        ["{", "}"],
+      ] as const)
+        if (
+          text.endsWith(close) &&
+          text.split(open).length < text.split(close).length
+        )
+          text = text.slice(0, -1);
+    }
+    const href = /^www\./i.test(text) ? `https://${text}` : text;
+    if (!URL.canParse(href) || !new URL(href).hostname.includes(".")) continue;
+    if (found.index > from) parts.push({ text: body.slice(from, found.index) });
+    parts.push({ text, href });
+    from = found.index + text.length;
+  }
+  if (from < body.length) parts.push({ text: body.slice(from) });
+  return carded ? withoutCarded(parts, carded) : parts;
+}
+
+// Takes the carded link off both ends, with any copies of it. Mid-sentence it stays.
+function withoutCarded(
+  parts: { text: string; href?: string }[],
+  carded: string,
+): typeof parts {
+  const goes = (part: { text: string; href?: string }) =>
+    part.href ? part.href === carded : /^[\s.,!?]*$/.test(part.text);
+  const isCarded = (part: { href?: string }) => part.href === carded;
+  let start = parts.findIndex((part) => !goes(part));
+  if (start === -1) return parts.some(isCarded) ? [] : parts;
+  let end = parts.findLastIndex((part) => !goes(part)) + 1;
+  // Punctuation goes only along with the link.
+  if (!parts.slice(0, start).some(isCarded)) start = 0;
+  if (!parts.slice(end).some(isCarded)) end = parts.length;
+  const kept = parts.slice(start, end);
+  if (start > 0) kept[0] = { ...kept[0]!, text: kept[0]!.text.trimStart() };
+  const last = kept.length - 1;
+  if (end < parts.length)
+    kept[last] = { ...kept[last]!, text: kept[last]!.text.trimEnd() };
+  return kept;
+}
+
 /** Oldest first, matching how a chat reads. Ids break timestamp ties. */
 export function byOldestFirst(left: Message, right: Message): number {
   const byTime = left.created_at.localeCompare(right.created_at);
@@ -284,7 +343,7 @@ const REPLY_PX = 56;
 const MAX_PX = 76;
 
 /**
- * Where a finger has taken a message. Sliding either way far enough answers it; a mostly
+ * Where a finger has taken a message. Sliding right far enough answers it; a mostly
  * vertical move is scrolling.
  */
 export function swipeStep(dx: number, dy: number, swiping: boolean) {
@@ -300,7 +359,7 @@ export function swipeStep(dx: number, dy: number, swiping: boolean) {
   return {
     swiping: true,
     cancelled: false,
-    offset: Math.sign(dx) * Math.min(across, MAX_PX),
-    reply: across >= REPLY_PX,
+    offset: Math.min(Math.max(dx, 0), MAX_PX),
+    reply: dx >= REPLY_PX,
   };
 }

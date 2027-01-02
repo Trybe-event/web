@@ -16,6 +16,8 @@ export function scopedPaths(scope?: EventScope) {
       inbox: "/attendee/inbox",
       conversation: (id: string) => `/attendee/inbox/${encodeURIComponent(id)}`,
       profile: "/attendee/profile",
+      // You meet people at an event, so the way there is through yours.
+      people: { href: "/attendee", label: "Open your events" },
     };
   const root = base(scope.slug);
   return {
@@ -24,6 +26,7 @@ export function scopedPaths(scope?: EventScope) {
     inbox: `${root}/messages`,
     conversation: (id: string) => `${root}/messages/${encodeURIComponent(id)}`,
     profile: `${root}/profile`,
+    people: { href: `${root}/attendees`, label: "See who's here" },
   };
 }
 

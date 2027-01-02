@@ -251,8 +251,8 @@ export function CheckInDesk({
           {!shown.length && (
             <li className="py-2 text-muted">
               {mode === "daily" && shownDay === today
-                ? "No one has checked in yet today."
-                : "No check-ins yet."}
+                ? "No one has checked in yet today. Scan a pass or find someone by name to start."
+                : "No check-ins yet. Scan a pass or find someone by name to start."}
             </li>
           )}
         </ul>

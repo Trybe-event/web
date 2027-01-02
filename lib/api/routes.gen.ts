@@ -125,6 +125,7 @@ export const CONTRACT_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ["POST", "/conversations/{conversationId}/messages"],
   ["PUT", "/conversations/{conversationId}/messages/{messageId}/reaction"],
   ["DELETE", "/conversations/{conversationId}/messages/{messageId}/reaction"],
+  ["GET", "/conversations/{conversationId}/messages/{messageId}/link-image"],
   ["POST", "/conversations/{conversationId}/read"],
   ["GET", "/me/unread"],
   ["GET", "/events/{eventId}/archive"],

@@ -29,14 +29,18 @@ const {
 const plain = (value) => structuredClone(value);
 const bola = { attendee_id: "bola", full_name: "Bola" };
 
-test("sliding far enough answers, either way", () => {
-  for (const way of [1, -1]) {
-    assert.equal(swipeStep(way * 30, 2, false).reply, false);
-    const far = swipeStep(way * 200, 2, true);
-    assert.equal(far.reply, true);
-    assert.equal(Math.sign(far.offset), way);
-    assert.ok(Math.abs(far.offset) < 100, "the message never leaves the chat");
-  }
+test("sliding right far enough answers, and left never does", () => {
+  assert.equal(swipeStep(30, 2, false).reply, false);
+  const far = swipeStep(200, 2, true);
+  assert.equal(far.reply, true);
+  assert.ok(far.offset > 0 && far.offset < 100, "it never leaves the chat");
+  assert.deepEqual(plain(swipeStep(-200, 2, false)), {
+    // Still a slide, so letting go of a link doesn't open it.
+    swiping: true,
+    cancelled: false,
+    offset: 0,
+    reply: false,
+  });
   assert.equal(
     swipeStep(20, 0, true).reply,
     false,
@@ -106,6 +110,17 @@ test("the picker offers exactly what the API accepts", () => {
       .sort(),
   );
   assert.equal(QUICK_EMOJIS.length, 6);
+});
+
+test("a mouse can slide a message too, also one that is a link", () => {
+  const row = read("components/messaging/message-row.tsx");
+  assert.doesNotMatch(row, /pointerType === "mouse" \|\|/);
+  // Once the chat has ended it answers nothing, but it still isn't a tap on the link.
+  assert.match(
+    row,
+    /if \(step\.swiping && !onReply\) \{\s+start\.swiping = true;/,
+  );
+  assert.match(row, /onDragStart=\{\(event\) => event\.preventDefault\(\)\}/);
 });
 
 test("each way to answer or react also works without touch", () => {

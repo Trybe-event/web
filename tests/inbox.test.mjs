@@ -46,6 +46,7 @@ const {
   conversationTimeLabel,
   conversationTimestamp,
   orderedConversations,
+  startedChats,
   unreadMessages,
 } = inboxModule();
 
@@ -66,6 +67,18 @@ const conversation = (id, at) => ({
     : {}),
   unread: 0,
   can_send: true,
+});
+
+test("a connection isn't a chat until someone writes", () => {
+  const items = [
+    { ...conversation("empty"), can_send: true },
+    { ...conversation("ended"), can_send: false },
+    { ...conversation("started", "2026-01-01T00:00:00Z"), can_send: true },
+  ];
+  assert.deepEqual(plain(startedChats(items).map((c) => c.id)), [
+    "ended",
+    "started",
+  ]);
 });
 
 test("conversations are newest first and a thread with no messages comes last", () => {
